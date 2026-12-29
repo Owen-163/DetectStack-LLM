@@ -1,0 +1,34 @@
+# Only paths consumed by this Dockerfile belong in local or remote build contexts.
+**
+!Dockerfile
+!LICENSE
+!NOTICE
+!THIRD_PARTY_NOTICES.md
+!core
+!core/**
+!profiles
+!profiles/**
+!apps
+!apps/server
+!apps/server/*.py
+!apps/server/requirements.txt
+!apps/web
+!apps/web/**
+!examples
+!examples/cucumber
+!examples/cucumber/samples
+!examples/cucumber/samples/*.jpg
+
+# Never pass local configuration, model artifacts or signing material.
+**/.env
+**/.env.*
+**/__pycache__/
+**/*.pyc
+**/*.pem
+**/*.key
+**/*.p12
+**/*.pfx
+**/*.jks
+**/*.keystore
+**/*.pt
+**/*.onnx

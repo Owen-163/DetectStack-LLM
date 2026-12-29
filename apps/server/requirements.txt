@@ -1,0 +1,16 @@
+# Core server dependencies; each retains its own license (see THIRD_PARTY_NOTICES.md).
+fastapi>=0.110.0
+uvicorn>=0.27.0
+python-multipart>=0.0.6
+pydantic>=2.0.0
+pyyaml>=6.0
+numpy>=1.26.0
+pillow>=10.2.0
+opencv-python-headless>=4.9.0
+fpdf2>=2.8.0
+openai>=1.12.0
+onnxruntime>=1.17.0
+# Optional online TTS (disabled gracefully when absent)
+# edge-tts>=6.1.0
+# Optional Ultralytics adapter (AGPL-3.0; install separately if needed)
+# ultralytics>=8.2.0

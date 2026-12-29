@@ -1,0 +1,77 @@
+schema_version: "1.0"
+
+profile:
+  id: cucumber_disease
+  name: "Cucumber Leaf Disease Inspection (Reference Example)"
+  description: "Built-in agricultural reference example showing 5 leaf classes and 7-module inspection guidance."
+
+classes:
+  - id: 0
+    name: Black_rot
+    display_name: { zh: "黑腐病", en: "Black Rot" }
+    color: "#EF4444"
+    severity: critical
+    description: "高温高湿型病害，雨季高发，病斑呈圆形褐色，边缘深中央灰"
+  - id: 1
+    name: Downey_mildew
+    display_name: { zh: "霜霉病", en: "Downy Mildew" }
+    color: "#6366F1"
+    severity: warning
+    description: "低温高湿型病害，春秋易发，叶面黄斑，叶背灰紫霉层"
+  - id: 2
+    name: Esca
+    display_name: { zh: "褐斑病", en: "Brown Spot (Esca)" }
+    color: "#F59E0B"
+    severity: warning
+    description: "温暖潮湿型病害，病斑有轮纹，后期中央灰白"
+  - id: 3
+    name: Leaf_blight
+    display_name: { zh: "叶枯病", en: "Leaf Blight" }
+    color: "#06B6D4"
+    severity: warning
+    description: "高温多湿型病害，夏季高发，叶缘枯萎呈V形扩展"
+  - id: 4
+    name: Healthy
+    display_name: { zh: "健康", en: "Healthy" }
+    color: "#10B981"
+    severity: normal
+    description: "叶片健康，色泽均匀，未发现明显病斑特征"
+
+rules:
+  normal_classes: ["Healthy"]
+  abnormal_classes: ["Black_rot", "Downey_mildew", "Esca", "Leaf_blight"]
+  no_detection: unknown
+  confidence_threshold: 0.5
+  iou_threshold: 0.45
+
+analysis:
+  language: zh
+
+report:
+  title: "DetectStack-LLM - 检测分析报告（农业示例）"
+  footer: "本报告由 DetectStack-LLM 自动生成，仅供参考，实际处置请结合专业人员复核。"
+  sections:
+    - "病害描述"
+    - "发病原因"
+    - "不治疗后果"
+    - "救治措施"
+    - "预防管理"
+    - "易混淆病害区分"
+    - "安全注意事项"
+
+prompts:
+  template: |
+    你是农业植保视觉分析助手。当前确定性状态：{status}（严重度：{severity}）。
+    检测结果：{detections}
+    补充问题：{question}
+
+    请严格按照以下 7 个模块格式回答，每行一个模块，格式为“数字. 模块名：内容”：
+    1. 病害描述
+    2. 发病原因
+    3. 不治疗后果
+    4. 救治措施（化学方法仅提及通用成分，不指定具体品牌，并提示安全间隔期）
+    5. 预防管理
+    6. 易混淆病害区分
+    7. 安全注意事项
+
+    {detail_hint}

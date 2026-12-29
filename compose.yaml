@@ -1,0 +1,30 @@
+services:
+  detectstack-llm:
+    build: .
+    container_name: detectstack-llm
+    ports:
+      - "${APP_BIND_ADDRESS:-127.0.0.1}:${APP_PORT:-7860}:7860"
+    environment:
+      - APP_ENV=${APP_ENV:-local}
+      - MAX_IMAGE_BYTES=${MAX_IMAGE_BYTES:-20971520}
+      - MAX_BATCH_FILES=${MAX_BATCH_FILES:-32}
+      - MAX_BATCH_BYTES=${MAX_BATCH_BYTES:-104857600}
+      - MAX_VIDEO_BYTES=${MAX_VIDEO_BYTES:-268435456}
+      - CORS_ALLOW_ORIGINS=${CORS_ALLOW_ORIGINS:-}
+      - DOMAIN_PROFILE=${DOMAIN_PROFILE:-cucumber_disease}
+      - DETECTOR_BACKEND=${DETECTOR_BACKEND:-mock}
+      - MODEL_PATH=${MODEL_PATH:-}
+      - DEFAULT_CONF
+      - DEFAULT_IOU
+      - DEVICE=${DEVICE:-cpu}
+      - HALF=${HALF:-false}
+      - LLM_PROVIDER=${LLM_PROVIDER:-mock}
+      - AI_API_KEY=${AI_API_KEY:-}
+      - AI_BASE_URL=${AI_BASE_URL:-}
+      - AI_MODEL=${AI_MODEL:-}
+      - AI_EXTRA_BODY=${AI_EXTRA_BODY:-}
+      - AI_SUPPORTS_VISION=${AI_SUPPORTS_VISION:-false}
+    volumes:
+      - ./models:/app/models:ro
+      - ./profiles:/app/profiles:ro
+    restart: unless-stopped

@@ -1,0 +1,42 @@
+# Environment & secrets
+.env
+*.env.local
+*.pem
+*.key
+*.jks
+*.keystore
+local.properties
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+*.egg-info/
+dist/
+build/
+.pytest_cache/
+
+# Android / Gradle / IDE
+.gradle/
+.idea/
+.vscode/
+apps/android/app/build/
+apps/android/build/
+*.apk
+*.aab
+*.idsig
+
+# Model weights (keep proprietary or AGPL weights out of git)
+*.pt
+*.pth
+*.onnx
+*.pt.part
+*.onnx.part
+*.tflite
+*.engine
+
+# Logs & temp outputs
+*.log
+detections/
+tmp/

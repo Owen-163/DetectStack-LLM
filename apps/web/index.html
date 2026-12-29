@@ -1,0 +1,2977 @@
+<!DOCTYPE html>
+<html lang="zh-CN" class="scroll-smooth">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DetectStack-LLM - 通用目标检测与大模型协同分析示例骨架</title>
+<script src="https://cdn.tailwindcss.com"></script>
+<script src="https://unpkg.com/lucide@latest"></script>
+<script src="https://cdn.jsdelivr.net/npm/echarts@5/dist/echarts.min.js"></script>
+<script>
+if(window.tailwind)tailwind.config = {
+  theme: {
+    extend: {
+      colors: {
+        primary: { 400:'#34d399', 500:'#10b981', 600:'#059669', 700:'#047857' },
+        accent: { 400:'#fbbf24', 500:'#f59e0b' }
+      },
+      fontFamily: { display:['"Noto Sans SC"','system-ui','sans-serif'] }
+    }
+  }
+}
+</script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&display=swap');
+*{margin:0;padding:0;box-sizing:border-box}
+body{font-family:'Noto Sans SC',system-ui,sans-serif;background:linear-gradient(135deg,#ecfdf5,#d1fae5,#a7f3d0);min-height:100vh;overflow-x:hidden}
+
+/* particles canvas */
+#particles{position:fixed;top:0;left:0;width:100%;height:100%;z-index:0;pointer-events:none}
+
+/* glass */
+.glass{background:rgba(255,255,255,0.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border:1px solid rgba(255,255,255,0.3)}
+.glass-strong{background:rgba(255,255,255,0.85);backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);border:1px solid rgba(255,255,255,0.4)}
+
+/* hero leaf 3D */
+.leaf-wrap{perspective:800px}
+.leaf-svg{animation:leafSpin 12s ease-in-out infinite;transform-style:preserve-3d}
+@keyframes leafSpin{0%{transform:rotateY(0) rotateX(5deg)}50%{transform:rotateY(180deg) rotateX(-5deg)}100%{transform:rotateY(360deg) rotateX(5deg)}}
+
+/* pulse CTA */
+.cta-pulse{position:relative;overflow:visible}
+.cta-pulse::after{content:'';position:absolute;inset:-4px;border-radius:inherit;border:3px solid #10b981;animation:ctaRing 2s ease-out infinite;opacity:0}
+@keyframes ctaRing{0%{transform:scale(1);opacity:.6}100%{transform:scale(1.3);opacity:0}}
+
+/* upload zone breathing */
+.upload-zone{border:2px dashed #6ee7b7;transition:all .3s}
+.upload-zone{animation:breathe 3s ease-in-out infinite}
+@keyframes breathe{0%,100%{border-color:#6ee7b7;box-shadow:0 0 0 0 rgba(16,185,129,0)}50%{border-color:#10b981;box-shadow:0 0 20px 4px rgba(16,185,129,0.15)}}
+.upload-zone.dragover{border-color:#059669;background:rgba(16,185,129,0.08);animation:none;box-shadow:0 0 30px 8px rgba(16,185,129,0.2)}
+
+/* scan line */
+.scan-line{position:absolute;left:0;width:100%;height:3px;background:linear-gradient(90deg,transparent,#10b981,transparent);animation:scanMove 1.8s ease-in-out infinite;opacity:0;pointer-events:none}
+.scan-line.active{opacity:1}
+@keyframes scanMove{0%{top:0}50%{top:100%}100%{top:0}}
+
+/* fade in up */
+.fade-in-up{animation:fadeInUp .6s ease-out both}
+@keyframes fadeInUp{from{opacity:0;transform:translateY(30px)}to{opacity:1;transform:translateY(0)}}
+
+/* accordion */
+.accordion-content{display:none;transition:all .3s ease}
+.accordion-content.open{display:block}
+
+/* scrollbar */
+::-webkit-scrollbar{width:6px}
+::-webkit-scrollbar-track{background:transparent}
+::-webkit-scrollbar-thumb{background:#a7f3d0;border-radius:3px}
+::-webkit-scrollbar-thumb:hover{background:#6ee7b7}
+
+/* toast */
+.toast{position:fixed;top:20px;right:20px;z-index:9999;padding:12px 20px;border-radius:12px;color:white;font-size:14px;font-weight:500;transform:translateX(120%);transition:transform .4s cubic-bezier(.22,1,.36,1);backdrop-filter:blur(10px);box-shadow:0 8px 32px rgba(0,0,0,.12)}
+.toast.show{transform:translateX(0)}
+.toast.success{background:linear-gradient(135deg,#10b981,#059669)}
+.toast.error{background:linear-gradient(135deg,#ef4444,#dc2626)}
+.toast.info{background:linear-gradient(135deg,#3b82f6,#2563eb)}
+
+/* severity badge */
+.severity-high{background:#fef2f2;color:#dc2626;border:1px solid #fecaca}
+.severity-mid{background:#fffbeb;color:#d97706;border:1px solid #fed7aa}
+.severity-low{background:#f0fdf4;color:#16a34a;border:1px solid #bbf7d0}
+
+/* dashboard tab btn */
+.tab-btn{padding:4px 14px;border-radius:8px;font-size:13px;font-weight:600;cursor:pointer;border:1px solid #d1d5db;background:#fff;color:#6b7280;transition:all .2s}
+.tab-btn.active{background:#10b981;color:#fff;border-color:#10b981}
+
+/* stat card */
+.stat-card{background:rgba(255,255,255,0.8);backdrop-filter:blur(12px);border:1px solid rgba(16,185,129,0.15);border-radius:16px;padding:20px;text-align:center;transition:transform .2s,box-shadow .2s}
+.stat-card:hover{transform:translateY(-2px);box-shadow:0 8px 24px rgba(16,185,129,0.12)}
+.stat-card .stat-value{font-size:28px;font-weight:900;color:#059669;line-height:1.2}
+.stat-card .stat-label{font-size:12px;color:#9ca3af;margin-top:4px}
+.stat-card.alert-card{background:linear-gradient(135deg,#fef3c7,#fffbeb);border-color:#fbbf24}
+.stat-card.alert-card .stat-value{color:#d97706;font-size:16px;font-weight:700;line-height:1.5}
+
+/* chart card wrapper */
+.chart-card{background:rgba(255,255,255,0.75);backdrop-filter:blur(12px);border:1px solid rgba(255,255,255,0.3);border-radius:16px;padding:16px}
+
+/* ===== side decorations ===== */
+.side-decor{position:fixed;top:0;bottom:0;width:180px;z-index:1;pointer-events:none;overflow:hidden}
+.side-decor.left{left:0;background:linear-gradient(90deg,rgba(5,150,105,.08) 0%,transparent 100%)}
+.side-decor.right{right:0;background:linear-gradient(-90deg,rgba(5,150,105,.08) 0%,transparent 100%)}
+/* leaf shapes */
+.side-decor .leaf-shape{position:absolute;animation:sideFloat 8s ease-in-out infinite}
+.side-decor .leaf-shape svg{width:100%;height:100%}
+@keyframes sideFloat{0%,100%{transform:translateY(0) rotate(var(--r,0deg))}50%{transform:translateY(-12px) rotate(calc(var(--r,0deg) + 5deg))}}
+/* glow dots */
+.side-decor .glow-dot{position:absolute;width:5px;height:5px;border-radius:50%;background:#07C160;box-shadow:0 0 10px 3px rgba(7,193,96,.5);animation:dotPulse 4s ease-in-out infinite}
+@keyframes dotPulse{0%,100%{opacity:.12;transform:scale(.8)}50%{opacity:.35;transform:scale(1.3)}}
+/* circuit lines */
+.side-decor .circuit{position:absolute;opacity:.1}
+.side-decor .circuit line{stroke:#06AD56;stroke-width:1}
+.side-decor .circuit .dashed{stroke-dasharray:3 8}
+.side-decor .circuit .glow{filter:drop-shadow(0 0 2px rgba(46,125,50,.5))}
+/* flow dot */
+.side-decor .flow-dot{position:absolute;width:3px;height:3px;border-radius:50%;background:#07C160;box-shadow:0 0 6px 2px rgba(7,193,96,.4);animation:flowDown 5s linear infinite}
+@keyframes flowDown{0%{top:-5%;opacity:0}10%{opacity:.8}90%{opacity:.8}100%{top:105%;opacity:0}}
+/* hexagon */
+.side-decor .hex{position:absolute;opacity:.08;animation:sideSpin 30s linear infinite}
+.side-decor .hex svg{width:100%;height:100%}
+@keyframes sideSpin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+@media(max-width:768px){.side-decor{display:none}}
+
+/* model select */
+.model-opt.active{background:#ecfdf5;color:#047857;font-weight:600}
+#modelArrow.rotate{transform:rotate(180deg)}
+
+/* info panels */
+.info-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;align-self:stretch;min-width:0}
+.info-card{background:rgba(255,255,255,.82);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border:1px solid rgba(16,185,129,.15);border-radius:16px;padding:20px;box-shadow:0 4px 20px rgba(0,0,0,.04);display:flex;flex-direction:column;justify-content:space-between;min-width:0;overflow:hidden}
+.info-card h3{font-size:15px;font-weight:700;color:#065f46;margin-bottom:12px;display:flex;align-items:center;gap:6px;flex-shrink:0}
+.info-card h3 i{width:16px;height:16px;color:#10b981}
+.step-item{display:flex;gap:10px;padding:10px 0;align-items:flex-start}
+.step-num{width:24px;height:24px;border-radius:8px;background:linear-gradient(135deg,#10b981,#059669);color:#fff;font-size:12px;font-weight:700;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:2px}
+.step-text{font-size:12.5px;color:#374151;line-height:1.5}
+.step-text span{display:block;font-size:11px;color:#9ca3af;margin-top:1px}
+.disease-card{display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;cursor:pointer;transition:all .2s;border:1px solid transparent}
+.disease-card:hover{background:rgba(16,185,129,.08);border-color:rgba(16,185,129,.2)}
+.disease-thumb{width:36px;height:36px;border-radius:8px;display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px}
+.disease-name{font-size:12.5px;font-weight:600;color:#374151}
+.disease-sub{font-size:11px;color:#9ca3af}
+.stat-highlight{font-size:22px;font-weight:800;color:#059669;line-height:1.2}
+.stat-label-sm{font-size:11px;color:#6b7280}
+.cap-row{display:flex;align-items:flex-start;flex-wrap:wrap;gap:6px;padding:5px 0;font-size:12px;color:#374151;min-width:0}
+.cap-row i{width:14px;height:14px;color:#10b981;flex-shrink:0;margin-top:2px}
+.cap-tag{display:inline-block;font-size:10px;padding:2px 8px;border-radius:6px;background:linear-gradient(135deg,#ecfdf5,#d1fae5);color:#047857;font-weight:600;margin:0 2px 2px 0}
+/* disease modal */
+.modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);backdrop-filter:blur(4px);z-index:200;display:flex;align-items:center;justify-content:center;opacity:0;pointer-events:none;transition:opacity .3s}
+.modal-overlay.show{opacity:1;pointer-events:auto}
+.modal-box{background:#fff;border-radius:20px;padding:28px;max-width:380px;width:90%;box-shadow:0 20px 60px rgba(0,0,0,.15);transform:scale(.9);transition:transform .3s}
+.modal-overlay.show .modal-box{transform:scale(1)}
+.camera-modal-box{max-width:720px;width:95%;padding:20px}
+.camera-video-wrap{position:relative;border-radius:16px;overflow:hidden;background:#000;aspect-ratio:4/3}
+.camera-video-wrap video{width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+.camera-video-wrap canvas{display:none}
+.camera-overlay{position:absolute;inset:0;pointer-events:none;border:3px solid rgba(16,185,129,.3);border-radius:16px}
+.camera-overlay::before,.camera-overlay::after{content:'';position:absolute;width:40px;height:40px;border-color:#10b981;border-style:solid}
+.camera-overlay::before{top:12px;left:12px;border-width:3px 0 0 3px;border-radius:8px 0 0 0}
+.camera-overlay::after{bottom:12px;right:12px;border-width:0 3px 3px 0;border-radius:0 0 8px 0}
+.camera-status{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:6px;background:rgba(0,0,0,.5);padding:4px 10px;border-radius:20px;font-size:12px;color:#fff}
+.camera-status .dot{width:8px;height:8px;border-radius:50%;background:#ef4444;animation:pulse-dot 1.5s infinite}
+.camera-status .dot.live{background:#10b981}
+@keyframes pulse-dot{0%,100%{opacity:1}50%{opacity:.4}}
+.camera-captured{display:none;border-radius:16px;overflow:hidden}
+.camera-captured img{width:100%;border-radius:16px}
+.camera-captured .camera-overlay{border-color:rgba(239,68,68,.3)}
+.camera-captured .camera-overlay::before,.camera-captured .camera-overlay::after{border-color:#ef4444}
+@media(max-width:768px){.info-grid{grid-template-columns:1fr}.info-card{padding:14px}}
+
+/* loading dots */
+.loading-dots::after{content:'';animation:dots 1.5s steps(4,end) infinite}
+@keyframes dots{
+  0%{content:''}25%{content:'.'}50%{content:'..'}75%{content:'...'}
+}
+
+/* pulse ring on speaking */
+.speaking-ring{animation:speakPulse 1s ease-in-out infinite}
+@keyframes speakPulse{0%,100%{box-shadow:0 0 0 0 rgba(59,130,246,0.4)}50%{box-shadow:0 0 0 8px rgba(59,130,246,0)}}
+</style>
+<script>
+// ===== LOCAL BACKEND CONFIG (no hardcoded production URLs, no auto-scan) =====
+window.DETECTSTACK_API_BASE = (localStorage.getItem('detectstack_api_base') || '').replace(/\/+$/, '');
+(function(){
+  const _origFetch = window.fetch.bind(window);
+  window.fetch = function(input, init){
+    if (typeof input === 'string' && input.startsWith('/api/') && window.DETECTSTACK_API_BASE) {
+      input = window.DETECTSTACK_API_BASE + input;
+    }
+    return _origFetch(input, init);
+  };
+})();
+function configureBackendBase(){
+  const cur = localStorage.getItem('detectstack_api_base') || '';
+  const next = prompt('输入本地后端服务地址（留空则使用当前同源 /api）：\n例如：http://127.0.0.1:7860', cur);
+  if (next === null) return;
+  const cleaned = next.trim().replace(/\/+$/, '');
+  localStorage.setItem('detectstack_api_base', cleaned);
+  window.DETECTSTACK_API_BASE = cleaned;
+  _cachedSamples = null;
+  const msg = cleaned ? ('已设置后端地址：' + cleaned) : '已恢复同源默认路径 (/api)';
+  if (typeof showToast === 'function') { showToast(msg, 'info'); } else { alert(msg); }
+  if (typeof hydrateProfileFromServer === 'function') {
+    hydrateProfileFromServer().then(() => { if (typeof renderHistory === 'function') renderHistory(); });
+  }
+}
+</script>
+</head>
+<body>
+<div id="toastContainer"></div>
+<canvas id="particles"></canvas>
+
+<!-- SIDE DECORATIONS -->
+<div class="side-decor left">
+  <svg class="circuit" style="left:10px;top:0;width:1px;height:100%"><line x1="0" y1="0" x2="0" y2="100%" class="glow"/></svg>
+  <svg class="circuit" style="left:90px;top:5%;width:1px;height:90%"><line x1="0" y1="0" x2="0" y2="100%" class="dashed"/></svg>
+  <svg class="circuit" style="left:150px;top:15%;width:1px;height:70%"><line x1="0" y1="0" x2="0" y2="100%" class="dashed" style="opacity:.5"/></svg>
+  <svg class="circuit" style="left:10px;top:30%;width:50px;height:1px"><line x1="0" y1="0" x2="100%" y2="0" class="dashed"/></svg>
+  <svg class="circuit" style="left:10px;top:60%;width:80px;height:1px"><line x1="0" y1="0" x2="100%" y2="0" class="dashed"/></svg>
+  <svg class="circuit" style="left:10px;top:85%;width:40px;height:1px"><line x1="0" y1="0" x2="100%" y2="0" class="dashed" style="opacity:.4"/></svg>
+  <div class="glow-dot" style="left:7px;top:12%;animation-delay:0s"></div>
+  <div class="glow-dot" style="left:7px;top:35%;animation-delay:1.2s"></div>
+  <div class="glow-dot" style="left:7px;top:55%;animation-delay:2.4s"></div>
+  <div class="glow-dot" style="left:7px;top:78%;animation-delay:0.6s"></div>
+  <div class="glow-dot" style="left:87px;top:25%;animation-delay:1.8s"></div>
+  <div class="glow-dot" style="left:87px;top:50%;animation-delay:3s"></div>
+  <div class="glow-dot" style="left:87px;top:72%;animation-delay:0.3s"></div>
+  <div class="flow-dot" style="left:8px;animation-delay:0s;animation-duration:5s"></div>
+  <div class="flow-dot" style="left:88px;animation-delay:2.5s;animation-duration:6s"></div>
+  <div class="flow-dot" style="left:148px;animation-delay:1s;animation-duration:4.5s"></div>
+  <!-- ===== LEAF 1: 大 右上倾斜 ===== -->
+  <div class="leaf-shape" style="left:-5px;top:0%;--r:-12deg;animation-delay:0s">
+    <svg viewBox="0 0 200 200" width="140" height="140"><defs><linearGradient id="l1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#l1)" opacity=".75"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="2" fill="none" opacity=".6"/><path d="M100 60 L130 45" stroke="#06AD56" stroke-width="1.5" fill="none" opacity=".5"/><path d="M100 60 L70 45" stroke="#06AD56" stroke-width="1.5" fill="none" opacity=".5"/><path d="M100 90 L145 75" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".45"/><path d="M100 90 L55 75" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".45"/><path d="M100 120 L140 110" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/><path d="M100 120 L60 110" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/></svg>
+  </div>
+  <!-- ===== LEAF 2: 中 左下倾斜 ===== -->
+  <div class="leaf-shape" style="left:50px;top:16%;--r:8deg;animation-delay:1.5s">
+    <svg viewBox="0 0 200 200" width="90" height="90"><defs><linearGradient id="l2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#l2)" opacity=".7"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="2" fill="none" opacity=".55"/><path d="M100 60 L130 45" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".45"/><path d="M100 60 L70 45" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".45"/><path d="M100 100 L140 85" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/><path d="M100 100 L60 85" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/></svg>
+  </div>
+  <!-- ===== LEAF 3: 大 正中 ===== -->
+  <div class="leaf-shape" style="left:0px;top:32%;--r:-5deg;animation-delay:3s">
+    <svg viewBox="0 0 200 200" width="120" height="120"><defs><linearGradient id="l3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#l3)" opacity=".72"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="2" fill="none" opacity=".58"/><path d="M100 55 L132 42" stroke="#06AD56" stroke-width="1.4" fill="none" opacity=".5"/><path d="M100 55 L68 42" stroke="#06AD56" stroke-width="1.4" fill="none" opacity=".5"/><path d="M100 90 L148 78" stroke="#06AD56" stroke-width="1.1" fill="none" opacity=".42"/><path d="M100 90 L52 78" stroke="#06AD56" stroke-width="1.1" fill="none" opacity=".42"/><path d="M100 125 L142 115" stroke="#06AD56" stroke-width=".9" fill="none" opacity=".38"/><path d="M100 125 L58 115" stroke="#06AD56" stroke-width=".9" fill="none" opacity=".38"/></svg>
+  </div>
+  <!-- ===== LEAF 4: 中 右倾 ===== -->
+  <div class="leaf-shape" style="left:55px;top:48%;--r:10deg;animation-delay:0.8s">
+    <svg viewBox="0 0 200 200" width="80" height="80"><defs><linearGradient id="l4" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#l4)" opacity=".68"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="1.5" fill="none" opacity=".52"/><path d="M100 60 L128 48" stroke="#06AD56" stroke-width="1" fill="none" opacity=".42"/><path d="M100 60 L72 48" stroke="#06AD56" stroke-width="1" fill="none" opacity=".42"/><path d="M100 100 L138 90" stroke="#06AD56" stroke-width=".8" fill="none" opacity=".35"/><path d="M100 100 L62 90" stroke="#06AD56" stroke-width=".8" fill="none" opacity=".35"/></svg>
+  </div>
+  <!-- ===== LEAF 5: 大 左下 ===== -->
+  <div class="leaf-shape" style="left:5px;top:62%;--r:-15deg;animation-delay:2.2s">
+    <svg viewBox="0 0 200 200" width="110" height="110"><defs><linearGradient id="l5" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#l5)" opacity=".7"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="1.8" fill="none" opacity=".55"/><path d="M100 55 L135 42" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".48"/><path d="M100 55 L65 42" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".48"/><path d="M100 90 L145 78" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/><path d="M100 90 L55 78" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/></svg>
+  </div>
+  <!-- ===== LEAF 6: 小 右倾 ===== -->
+  <div class="leaf-shape" style="left:70px;top:76%;--r:6deg;animation-delay:4s">
+    <svg viewBox="0 0 200 200" width="65" height="65"><defs><linearGradient id="l6" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#l6)" opacity=".65"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="1.5" fill="none" opacity=".5"/></svg>
+  </div>
+  <!-- ===== LEAF 7: 小 底部 ===== -->
+  <div class="leaf-shape" style="left:25px;top:88%;--r:-8deg;animation-delay:1s">
+    <svg viewBox="0 0 200 200" width="70" height="70"><defs><linearGradient id="l7" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#l7)" opacity=".62"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".48"/><path d="M100 65 L125 55" stroke="#06AD56" stroke-width=".8" fill="none" opacity=".38"/><path d="M100 65 L75 55" stroke="#06AD56" stroke-width=".8" fill="none" opacity=".38"/></svg>
+  </div>
+  <div class="hex" style="left:100px;top:22%"><svg viewBox="0 0 40 40" width="18" height="18"><polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="none" stroke="#06AD56" stroke-width="1"/></svg></div>
+  <div class="hex" style="left:120px;top:56%"><svg viewBox="0 0 40 40" width="14" height="14"><polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="none" stroke="#06AD56" stroke-width=".8"/></svg></div>
+  <div class="hex" style="left:110px;top:82%"><svg viewBox="0 0 40 40" width="16" height="16"><polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="none" stroke="#06AD56" stroke-width=".9"/></svg></div>
+</div>
+
+<div class="side-decor right">
+  <svg class="circuit" style="right:10px;top:0;width:1px;height:100%"><line x1="0" y1="0" x2="0" y2="100%" class="glow"/></svg>
+  <svg class="circuit" style="right:85px;top:3%;width:1px;height:94%"><line x1="0" y1="0" x2="0" y2="100%" class="dashed"/></svg>
+  <svg class="circuit" style="right:145px;top:12%;width:1px;height:76%"><line x1="0" y1="0" x2="0" y2="100%" class="dashed" style="opacity:.5"/></svg>
+  <svg class="circuit" style="right:10px;top:28%;width:45px;height:1px"><line x1="0" y1="0" x2="100%" y2="0" class="dashed"/></svg>
+  <svg class="circuit" style="right:10px;top:55%;width:75px;height:1px"><line x1="0" y1="0" x2="100%" y2="0" class="dashed"/></svg>
+  <svg class="circuit" style="right:10px;top:82%;width:35px;height:1px"><line x1="0" y1="0" x2="100%" y2="0" class="dashed" style="opacity:.4"/></svg>
+  <div class="glow-dot" style="right:7px;top:10%;animation-delay:0.5s"></div>
+  <div class="glow-dot" style="right:7px;top:32%;animation-delay:1.7s"></div>
+  <div class="glow-dot" style="right:7px;top:52%;animation-delay:0.3s"></div>
+  <div class="glow-dot" style="right:7px;top:75%;animation-delay:2.5s"></div>
+  <div class="glow-dot" style="right:82px;top:22%;animation-delay:1s"></div>
+  <div class="glow-dot" style="right:82px;top:48%;animation-delay:2.2s"></div>
+  <div class="glow-dot" style="right:82px;top:70%;animation-delay:0.8s"></div>
+  <div class="flow-dot" style="right:8px;animation-delay:1s;animation-duration:5.5s"></div>
+  <div class="flow-dot" style="right:83px;animation-delay:0s;animation-duration:4s"></div>
+  <div class="flow-dot" style="right:143px;animation-delay:2.5s;animation-duration:6s"></div>
+  <!-- ===== LEAF 1: 大 左上倾斜 ===== -->
+  <div class="leaf-shape" style="right:-5px;top:0%;--r:10deg;animation-delay:0.4s">
+    <svg viewBox="0 0 200 200" width="135" height="135"><defs><linearGradient id="r1" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#r1)" opacity=".75"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="2" fill="none" opacity=".6"/><path d="M100 60 L130 45" stroke="#06AD56" stroke-width="1.5" fill="none" opacity=".5"/><path d="M100 60 L70 45" stroke="#06AD56" stroke-width="1.5" fill="none" opacity=".5"/><path d="M100 90 L145 75" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".45"/><path d="M100 90 L55 75" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".45"/><path d="M100 120 L140 110" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/><path d="M100 120 L60 110" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/></svg>
+  </div>
+  <!-- ===== LEAF 2: 中 右下倾斜 ===== -->
+  <div class="leaf-shape" style="right:45px;top:15%;--r:-7deg;animation-delay:2s">
+    <svg viewBox="0 0 200 200" width="85" height="85"><defs><linearGradient id="r2" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#r2)" opacity=".7"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="2" fill="none" opacity=".55"/><path d="M100 60 L130 45" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".45"/><path d="M100 60 L70 45" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".45"/><path d="M100 100 L140 85" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/><path d="M100 100 L60 85" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/></svg>
+  </div>
+  <!-- ===== LEAF 3: 大 正中 ===== -->
+  <div class="leaf-shape" style="right:0px;top:30%;--r:5deg;animation-delay:3.5s">
+    <svg viewBox="0 0 200 200" width="115" height="115"><defs><linearGradient id="r3" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#r3)" opacity=".72"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="2" fill="none" opacity=".58"/><path d="M100 55 L132 42" stroke="#06AD56" stroke-width="1.4" fill="none" opacity=".5"/><path d="M100 55 L68 42" stroke="#06AD56" stroke-width="1.4" fill="none" opacity=".5"/><path d="M100 90 L148 78" stroke="#06AD56" stroke-width="1.1" fill="none" opacity=".42"/><path d="M100 90 L52 78" stroke="#06AD56" stroke-width="1.1" fill="none" opacity=".42"/><path d="M100 125 L142 115" stroke="#06AD56" stroke-width=".9" fill="none" opacity=".38"/><path d="M100 125 L58 115" stroke="#06AD56" stroke-width=".9" fill="none" opacity=".38"/></svg>
+  </div>
+  <!-- ===== LEAF 4: 中 左倾 ===== -->
+  <div class="leaf-shape" style="right:50px;top:46%;--r:-10deg;animation-delay:1.2s">
+    <svg viewBox="0 0 200 200" width="78" height="78"><defs><linearGradient id="r4" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#r4)" opacity=".68"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="1.5" fill="none" opacity=".52"/><path d="M100 60 L128 48" stroke="#06AD56" stroke-width="1" fill="none" opacity=".42"/><path d="M100 60 L72 48" stroke="#06AD56" stroke-width="1" fill="none" opacity=".42"/><path d="M100 100 L138 90" stroke="#06AD56" stroke-width=".8" fill="none" opacity=".35"/><path d="M100 100 L62 90" stroke="#06AD56" stroke-width=".8" fill="none" opacity=".35"/></svg>
+  </div>
+  <!-- ===== LEAF 5: 大 右下 ===== -->
+  <div class="leaf-shape" style="right:8px;top:60%;--r:12deg;animation-delay:2.8s">
+    <svg viewBox="0 0 200 200" width="108" height="108"><defs><linearGradient id="r5" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#r5)" opacity=".7"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="1.8" fill="none" opacity=".55"/><path d="M100 55 L135 42" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".48"/><path d="M100 55 L65 42" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".48"/><path d="M100 90 L145 78" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/><path d="M100 90 L55 78" stroke="#06AD56" stroke-width="1" fill="none" opacity=".4"/></svg>
+  </div>
+  <!-- ===== LEAF 6: 小 左倾 ===== -->
+  <div class="leaf-shape" style="right:65px;top:74%;--r:-6deg;animation-delay:4.5s">
+    <svg viewBox="0 0 200 200" width="62" height="62"><defs><linearGradient id="r6" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#r6)" opacity=".65"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="1.5" fill="none" opacity=".5"/></svg>
+  </div>
+  <!-- ===== LEAF 7: 小 底部 ===== -->
+  <div class="leaf-shape" style="right:30px;top:87%;--r:8deg;animation-delay:0.6s">
+    <svg viewBox="0 0 200 200" width="68" height="68"><defs><linearGradient id="r7" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#07C160"/><stop offset="100%" stop-color="#06AD56"/></linearGradient></defs><path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="url(#r7)" opacity=".62"/><path d="M100 30 L100 170" stroke="#06AD56" stroke-width="1.2" fill="none" opacity=".48"/><path d="M100 65 L125 55" stroke="#06AD56" stroke-width=".8" fill="none" opacity=".38"/><path d="M100 65 L75 55" stroke="#06AD56" stroke-width=".8" fill="none" opacity=".38"/></svg>
+  </div>
+  <div class="hex" style="right:95px;top:20%"><svg viewBox="0 0 40 40" width="16" height="16"><polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="none" stroke="#06AD56" stroke-width="1"/></svg></div>
+  <div class="hex" style="right:115px;top:50%"><svg viewBox="0 0 40 40" width="20" height="20"><polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="none" stroke="#06AD56" stroke-width=".8"/></svg></div>
+  <div class="hex" style="right:105px;top:78%"><svg viewBox="0 0 40 40" width="14" height="14"><polygon points="20,2 36,11 36,29 20,38 4,29 4,11" fill="none" stroke="#06AD56" stroke-width=".9"/></svg></div>
+</div>
+
+
+<!-- FULLSCREEN HERO COVER -->
+<section id="heroCover" class="fixed inset-0 z-[100] flex items-center justify-center bg-cover bg-center" style="background-image:url('images/hero_bg.jpg')">
+  <div class="absolute inset-0 bg-black/30 pointer-events-none"></div>
+  <canvas id="heroParticles" class="absolute inset-0 w-full h-full"></canvas>
+  <!-- Rotating leaf SVG -->
+  <div class="absolute opacity-10 pointer-events-none">
+    <svg class="w-[600px] h-[600px] animate-spin" style="animation-duration:60s" viewBox="0 0 200 200">
+      <path d="M100 10 C140 30, 180 80, 170 140 C160 180, 120 195, 100 190 C80 195, 40 180, 30 140 C20 80, 60 30, 100 10Z" fill="white"/>
+      <path d="M100 30 L100 170" stroke="white" stroke-width="1.5" fill="none" opacity="0.5"/>
+      <path d="M100 60 L130 45" stroke="white" stroke-width="1" fill="none" opacity="0.3"/>
+      <path d="M100 90 L60 70" stroke="white" stroke-width="1" fill="none" opacity="0.3"/>
+      <path d="M100 120 L140 105" stroke="white" stroke-width="1" fill="none" opacity="0.3"/>
+      <path d="M100 150 L65 140" stroke="white" stroke-width="1" fill="none" opacity="0.3"/>
+    </svg>
+  </div>
+  <div class="relative z-10 text-center px-4">
+    <h1 class="text-6xl md:text-7xl lg:text-8xl font-black text-white/90 font-display mb-4" style="text-shadow:0 0 40px rgba(255,255,255,0.3),0 0 80px rgba(255,255,255,0.1)">DetectStack-LLM</h1>
+    <p class="text-xl md:text-2xl lg:text-3xl text-amber-400 font-display mb-3 font-bold">通用目标检测与大模型协同分析示例骨架</p>
+    <p class="text-white/70 text-lg mb-12">可插拔检测引擎 · 多端协同 · 可配置大模型接口（内置农业检测参考示例）</p>
+    <button onclick="enterApp()" class="cta-pulse inline-flex items-center gap-3 bg-white text-emerald-700 font-bold text-xl px-10 py-5 rounded-2xl shadow-2xl shadow-black/30 hover:scale-105 hover:shadow-3xl transition-all cursor-pointer">
+      <i data-lucide="scan" class="w-6 h-6"></i> 立即诊断
+    </button>
+  </div>
+</section>
+
+<!-- NAV -->
+<nav id="navbar" class="glass fixed top-3 left-3 right-3 z-50 rounded-2xl px-6 py-3 flex items-center justify-between transition-shadow duration-300">
+  <div class="flex items-center gap-2">
+    <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-primary-500 to-primary-700 flex items-center justify-center">
+      <svg class="w-5 h-5 text-white" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="M21 15l-5-5L5 21"/></svg>
+    </div>
+    <span class="font-bold text-lg text-gray-800 font-display">DetectStack-LLM</span>
+  </div>
+  <button type="button" onclick="configureBackendBase()" class="md:hidden text-xs border rounded-lg px-2 py-1.5">后端配置</button>
+  <div class="hidden md:flex items-center gap-6 text-sm text-gray-600">
+    <a href="#hero" class="hover:text-primary-600 transition cursor-pointer">首页</a>
+    <a href="#upload" class="hover:text-primary-600 transition cursor-pointer">诊断</a>
+    <a href="#history" class="hover:text-primary-600 transition cursor-pointer">历史</a>
+    <a href="#about" class="hover:text-primary-600 transition cursor-pointer">关于</a>
+    <button onclick="configureBackendBase()" class="text-xs px-3 py-1.5 rounded-lg border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 transition cursor-pointer">后端配置</button>
+  </div>
+</nav>
+
+<!-- HERO -->
+<section id="hero" class="relative z-10 pt-28 pb-16 px-4 max-w-6xl mx-auto flex flex-col md:flex-row items-stretch gap-3">
+  <div class="flex-none md:w-[38%] text-center md:text-left">
+    <h1 class="text-4xl md:text-5xl font-black text-gray-900 font-display leading-tight mb-4">
+      AI 智能识别<br><span class="text-transparent bg-clip-text bg-gradient-to-r from-primary-500 to-primary-700 text-xl md:text-2xl whitespace-nowrap">通用目标检测与分析 Web 示例</span>
+    </h1>
+    <p class="text-gray-600 text-lg mb-8 max-w-md mx-auto md:mx-0">上传图片或视频，完成目标检测、结构化分析与报告导出。<br>默认内置农业叶片检测作为可替换参考示例。</p>
+    <a href="#upload" class="cta-pulse inline-flex items-center gap-2 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-bold px-8 py-4 rounded-2xl shadow-lg shadow-primary-500/30 hover:shadow-xl hover:scale-105 transition-all cursor-pointer">
+      <i data-lucide="scan" class="w-5 h-5"></i> 立即诊断
+    </a>
+    <div class="flex flex-wrap gap-2 mt-5 justify-center md:justify-start">
+      <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-full"><i data-lucide="zap" class="w-3 h-3"></i>可插拔检测引擎</span>
+      <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-full"><i data-lucide="shield" class="w-3 h-3"></i>本地部署安全</span>
+      <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-full"><i data-lucide="smartphone" class="w-3 h-3"></i>移动端适配</span>
+      <span class="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-700 bg-emerald-50 border border-emerald-100 px-3 py-1.5 rounded-full"><i data-lucide="file-text" class="w-3 h-3"></i>PDF 报告导出</span>
+    </div>
+    <div id="envMonitorCard" class="mt-4 px-4 py-3 bg-white/60 backdrop-blur-sm rounded-xl border border-emerald-100">
+      <div class="text-xs font-bold text-gray-700 mb-2">实时环境监测</div>
+      <div class="flex items-center gap-4 justify-center md:justify-start">
+        <div class="flex items-center gap-1.5 text-xs text-gray-600">
+          <i data-lucide="map-pin" class="w-3.5 h-3.5 text-emerald-500"></i>
+          <span id="weatherLocation">定位中...</span>
+        </div>
+        <div class="w-px h-4 bg-gray-200"></div>
+        <div class="flex items-center gap-1.5 text-xs text-gray-600">
+          <span class="text-base">☀️</span>
+          <span id="weatherTemp">26°C</span>
+        </div>
+        <div class="w-px h-4 bg-gray-200"></div>
+        <div class="flex items-center gap-1.5 text-xs text-gray-600">
+          <i data-lucide="droplets" class="w-3.5 h-3.5 text-blue-400"></i>
+          <span id="weatherHumid">62%</span>
+        </div>
+        <div class="w-px h-4 bg-gray-200"></div>
+        <div class="flex items-center gap-1.5 text-xs text-gray-600">
+          <i data-lucide="sun" class="w-3.5 h-3.5 text-amber-400"></i>
+          <span id="weatherLight">充足</span>
+        </div>
+        <div class="w-px h-4 bg-gray-200"></div>
+        <div class="flex items-center gap-1.5 text-xs text-gray-600">
+          <i data-lucide="wind" class="w-3.5 h-3.5 text-gray-400"></i>
+          <span id="weatherWind">2级</span>
+        </div>
+      </div>
+    </div>
+    <div class="flex gap-8 mt-8 justify-center md:justify-start">
+      <div class="text-center">
+        <div id="heroClassCount" class="text-2xl font-black text-primary-600 counter" data-target="5">0</div>
+        <div id="heroClassLabel" class="text-xs text-gray-400 mt-1">病害种类</div>
+      </div>
+      <div class="text-center">
+        <div class="text-2xl font-black text-primary-600" id="heroAccuracy">--</div>
+        <div class="text-xs text-gray-400 mt-1">平均置信度</div>
+      </div>
+      <div class="text-center">
+        <div class="text-2xl font-black text-primary-600" id="heroSpeed">--</div>
+        <div class="text-xs text-gray-400 mt-1">平均诊断速度</div>
+      </div>
+    </div>
+  </div>
+  <div class="flex-1 info-grid">
+    <!-- 第1栏：使用指南 -->
+    <div class="info-card">
+      <h3><i data-lucide="book-open"></i>使用指南</h3>
+      <div class="step-item">
+        <div class="step-num">1</div>
+        <div class="step-text"><strong>上传待检测图片（示例：叶片照片）</strong><span>请上传清晰的目标特写照片，支持替换为任意自定义检测类别与数据集</span></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">2</div>
+        <div class="step-text"><strong>等待 AI 秒级诊断</strong><span>处理时间取决于实际模型和硬件，完成后显示本次测量值</span></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">3</div>
+        <div class="step-text"><strong>查看病害结果与风险等级</strong><span>检测结果将展示病害名称（如褐斑病）、风险等级（高 / 中 / 低），并标注病斑位置</span></div>
+      </div>
+      <div class="step-item">
+        <div class="step-num">4</div>
+        <div class="step-text"><strong>获取领域分析并查看历史诊断记录</strong><span>分析模块随领域配置变化，支持导出 PDF 并在本地查看检测记录</span></div>
+      </div>
+    </div>
+    <!-- 第2栏：参考示例类别（可替换） -->
+    <div class="info-card">
+      <h3><i data-lucide="search"></i><span id="domainClassesTitle">参考示例类别（可替换）</span></h3>
+      <div id="domainClassesList" class="flex flex-col gap-3 flex-1">
+        <div class="disease-card flex-1" onclick="showDiseaseModal('褐斑病','叶片出现不规则褐色斑块，边缘模糊，严重时叶片枯萎脱落。','加强通风，降低湿度；发病初期喷施 75% 百菌清可湿性粉剂 600 倍液。')">
+          <div class="disease-thumb" style="background:#fef3c7"> </div>
+          <div><div class="disease-name">褐斑病</div><div class="disease-sub">Esca · 高频病害</div></div>
+        </div>
+        <div class="disease-card flex-1" onclick="showDiseaseModal('霜霉病','叶片正面出现黄色斑块，背面生灰紫色霉层，潮湿环境易发。','选用抗病品种；喷施 58% 甲霜灵·锰锌 500 倍液，7 天一次。')">
+          <div class="disease-thumb" style="background:#dbeafe">❄️</div>
+          <div><div class="disease-name">霜霉病</div><div class="disease-sub">Downey Mildew · 高频病害</div></div>
+        </div>
+        <div class="disease-card flex-1" onclick="showDiseaseModal('黑腐病','叶片边缘或叶尖出现黑色坏死斑，逐渐向内扩展，茎部也可受害。','清除病残体；发病初期用 72% 农用链霉素 4000 倍液喷雾。')">
+          <div class="disease-thumb" style="background:#f3e8ff">⬛</div>
+          <div><div class="disease-name">黑腐病</div><div class="disease-sub">Black Rot · 常见病害</div></div>
+        </div>
+        <div class="disease-card flex-1" onclick="showDiseaseModal('叶枯病','叶片从边缘开始干枯，呈褐色坏死，逐渐蔓延至整叶。','合理浇水施肥；喷施 50% 多菌灵可湿性粉剂 800 倍液防治。')">
+          <div class="disease-thumb" style="background:#fce7f3"> </div>
+          <div><div class="disease-name">叶枯病</div><div class="disease-sub">Leaf Blight · 常见病害</div></div>
+        </div>
+      </div>
+    </div>
+    <!-- 第3栏：AI协同诊断能力 -->
+    <div class="info-card">
+      <h3><i data-lucide="cpu"></i>AI 协同诊断能力</h3>
+      <div style="padding:6px 0;border-bottom:1px solid rgba(16,185,129,.1);margin-bottom:8px">
+        <div style="font-size:12px;font-weight:700;color:#065f46;margin-bottom:8px">  参考示例检测配置</div>
+        <div class="cap-row"><i data-lucide="database"></i>模型输入：<strong>可插拔自定义权重</strong></div>
+        <div class="cap-row"><i data-lucide="layers"></i>示例类别：<strong>5 类（可配置）</strong></div>
+        <div class="cap-row"><i data-lucide="zap"></i>推理速度：平均 <strong>96ms</strong> / 张</div>
+        <div class="cap-row"><i data-lucide="cpu"></i>技术亮点：轻量 CNN + 注意力机制，适配边缘设备</div>
+      </div>
+      <div style="padding-top:2px">
+        <div style="font-size:12px;font-weight:700;color:#065f46;margin-bottom:8px">  大模型协同增强</div>
+        <div class="cap-row"><i data-lucide="link"></i><span class="shrink-0">接入模型：</span><span class="flex flex-wrap gap-1 min-w-0"><span class="cap-tag">OpenAI 兼容</span><span class="cap-tag">vLLM / SGLang</span><span class="cap-tag">Ollama</span><span class="cap-tag">Mock 模拟</span></span></div>
+        <div class="cap-row"><i data-lucide="sparkles"></i>能力：精准解读病害特征、生成专业防治方案</div>
+        <div class="cap-row"><i data-lucide="shield-check"></i>优势：视觉检测 + 语义理解双引擎，诊断更可靠</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- UPLOAD -->
+<section id="upload" class="relative z-[60] px-4 max-w-4xl mx-auto mb-12">
+  <div class="glass-strong rounded-3xl p-8 shadow-xl">
+    <h2 class="text-2xl font-bold text-gray-800 mb-3 text-center font-display">上传检测图片 / 视频</h2>
+    <div id="runtimeStatusBar" class="hidden mb-5 flex flex-wrap items-center justify-center gap-2 text-xs">
+      <span id="statusModeBadge" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-800 border border-amber-200">连接后端中...</span>
+      <span id="statusProfileChip" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 text-gray-700 border border-gray-200"></span>
+      <span id="statusDetectorChip" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 text-gray-700 border border-gray-200"></span>
+      <span id="statusProviderChip" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/80 text-gray-700 border border-gray-200"></span>
+    </div>
+    <div id="dropZone" class="upload-zone rounded-2xl p-10 text-center cursor-pointer relative">
+      <div id="uploadContent">
+        <i data-lucide="cloud-upload" class="w-14 h-14 text-primary-400 mx-auto mb-3"></i>
+        <p class="text-gray-500 text-lg mb-1">点击或拖拽待检测图片或视频到此处</p>
+        <p class="text-gray-400 text-sm">支持 JPG / PNG 图片，MP4 / AVI 视频，可多选或选择整个文件夹</p>
+      </div>
+      <div id="previewWrap" class="hidden">
+        <div id="previewGrid" class="grid grid-cols-2 md:grid-cols-3 gap-3"></div>
+        <p id="fileCount" class="text-sm text-primary-600 font-bold mt-3"></p>
+      </div>
+      <div id="scanLine" class="scan-line"></div>
+      <input type="file" id="fileInput" accept="image/*" multiple class="hidden" />
+      <input type="file" id="folderInput" webkitdirectory directory multiple class="hidden" />
+      <input type="file" id="videoInput" accept="video/*" class="hidden" />
+    </div>
+    <div class="flex flex-wrap justify-center gap-3 mt-4">
+      <button onclick="document.getElementById('fileInput').click()" class="flex items-center gap-2 text-sm bg-white border border-gray-200 rounded-xl px-4 py-2 hover:bg-gray-50 transition cursor-pointer">
+        <i data-lucide="image-plus" class="w-4 h-4 text-primary-500"></i> 选择图片
+      </button>
+      <button onclick="document.getElementById('folderInput').click()" class="flex items-center gap-2 text-sm bg-white border border-gray-200 rounded-xl px-4 py-2 hover:bg-gray-50 transition cursor-pointer">
+        <i data-lucide="folder-open" class="w-4 h-4 text-primary-500"></i> 选择文件夹
+      </button>
+      <button onclick="document.getElementById('videoInput').click()" class="flex items-center gap-2 text-sm bg-white border border-purple-200 rounded-xl px-4 py-2 hover:bg-purple-50 transition cursor-pointer">
+        <i data-lucide="video" class="w-4 h-4 text-purple-500"></i> 选择视频
+      </button>
+      <button onclick="openCamera()" class="flex items-center gap-2 text-sm bg-white border border-emerald-200 rounded-xl px-4 py-2 hover:bg-emerald-50 transition cursor-pointer">
+        <i data-lucide="camera" class="w-4 h-4 text-emerald-500"></i> 打开摄像头
+      </button>
+      <button onclick="loadSampleImage()" class="flex items-center gap-2 text-sm bg-amber-50 text-amber-800 border border-amber-200 rounded-xl px-4 py-2 hover:bg-amber-100 transition cursor-pointer">
+        <i data-lucide="sparkles" class="w-4 h-4 text-amber-600"></i> 加载示例图
+      </button>
+      <button onclick="clearFiles()" id="clearBtn" class="hidden items-center gap-2 text-sm bg-red-50 text-red-600 border border-red-200 rounded-xl px-4 py-2 hover:bg-red-100 transition cursor-pointer">
+        <i data-lucide="trash-2" class="w-4 h-4"></i> 清除
+      </button>
+    </div>
+    <div class="flex flex-wrap items-center justify-between gap-3 mt-6">
+      <div class="flex items-center gap-3">
+        <label class="text-sm text-gray-500">置信度</label>
+        <input id="confSlider" type="range" min="0.1" max="0.95" step="0.05" value="0.9" class="w-28 accent-primary-500" />
+        <span id="confVal" class="text-sm font-bold text-primary-600">0.90</span>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <select id="modeSelect" class="text-sm border border-gray-200 rounded-xl px-3 py-2 bg-white cursor-pointer focus:outline-none focus:ring-2 focus:ring-primary-400">
+          <option value="quick">快速诊断</option>
+          <option value="detailed">仔细诊断</option>
+        </select>
+        <span id="modelBtnText" role="status" title="分析引擎由后端配置；此处不切换服务" class="text-xs rounded-lg border px-2 py-1 text-gray-600 self-center">后端引擎待确认</span>
+        <button id="diagnoseBtn" onclick="startDiagnose()" class="flex items-center gap-2 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-bold px-6 py-2.5 rounded-xl shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+          <i data-lucide="scan" class="w-4 h-4"></i>
+          <span id="btnText">开始诊断</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- RESULTS -->
+<section id="results" class="relative z-10 px-4 max-w-6xl mx-auto mb-12 hidden">
+  <div id="singleResultView" class="grid md:grid-cols-2 gap-6">
+    <!-- left: image -->
+    <div class="glass-strong rounded-3xl p-6 shadow-xl fade-in-up">
+      <div class="flex items-center justify-between mb-4">
+        <h3 class="font-bold text-gray-800 flex items-center gap-2"><i data-lucide="image" class="w-5 h-5 text-primary-500"></i> 检测结果</h3>
+        <button id="backToBatchBtn" type="button" onclick="backToBatchResults()" class="hidden items-center gap-1 text-xs bg-emerald-50 text-emerald-700 border border-emerald-200 px-2.5 py-1 rounded-lg hover:bg-emerald-100 transition cursor-pointer">← 返回批量列表</button>
+      </div>
+      <img id="resultImg" class="w-full rounded-xl shadow-md mb-3" />
+      <div id="resultMeta" class="flex items-center gap-4 text-sm text-gray-500">
+        <span id="inferTime"></span>
+        <span id="detCount"></span>
+      </div>
+      <div id="severityBadges" class="flex flex-wrap gap-2 mt-3"></div>
+    </div>
+    <!-- right: advice -->
+    <div class="glass-strong rounded-3xl p-6 shadow-xl fade-in-up flex flex-col" style="animation-delay:.15s;max-height:85vh">
+      <div class="flex items-center justify-between mb-4 flex-shrink-0">
+        <h3 id="adviceTitle" class="font-bold text-gray-800 flex items-center gap-2"><i data-lucide="stethoscope" class="w-5 h-5 text-accent-500"></i> AI 协同分析（未配置后端时显示模拟提示）</h3>
+        <div class="flex items-center gap-2">
+          <button onclick="speakAll()" id="speakAllBtn" class="flex items-center gap-1.5 text-xs bg-blue-50 text-blue-600 px-3 py-1.5 rounded-lg hover:bg-blue-100 transition cursor-pointer" title="朗读全部建议">
+            <i data-lucide="volume-2" class="w-3.5 h-3.5"></i> 朗读全部
+          </button>
+          <button onclick="stopSpeech()" id="stopBtn" class="hidden items-center gap-1.5 text-xs bg-red-50 text-red-600 px-3 py-1.5 rounded-lg hover:bg-red-100 transition cursor-pointer" title="停止朗读">
+            <i data-lucide="square" class="w-3.5 h-3.5"></i> 停止
+          </button>
+          <button onclick="exportPDF()" id="exportBtn" class="flex items-center gap-1.5 text-xs bg-primary-50 text-primary-700 px-3 py-1.5 rounded-lg hover:bg-primary-100 transition cursor-pointer" title="导出诊断报告">
+            <i data-lucide="file-down" class="w-3.5 h-3.5"></i> 导出PDF
+          </button>
+        </div>
+      </div>
+      <div id="modelInfoBar" class="mb-3 flex-shrink-0">
+        <div class="flex items-center gap-2 flex-wrap text-xs bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-100 rounded-xl px-3 py-2">
+          <span id="modelBadge" class="inline-flex items-center gap-1 font-semibold text-emerald-700"><i data-lucide="cpu" class="w-3.5 h-3.5"></i>接口可配置</span>
+          <span id="modelSpecs" class="text-gray-600">支持通过本地后端环境变量接入 OpenAI 兼容 API、vLLM、SGLang、Ollama 或自定义微调模型</span>
+        </div>
+      </div>
+      <div id="thinkingBox" class="mb-3 flex-shrink-0">
+        <div class="flex items-center gap-2 text-sm text-gray-500 mb-2">
+          <i data-lucide="brain" class="w-4 h-4 text-purple-500"></i>
+          <span id="thinkTitle" class="font-medium">分析生成中...</span>
+          <div class="flex-1"></div>
+        </div>
+        <div id="thinkText" class="text-xs text-gray-500 bg-gray-50 border border-gray-100 rounded-xl p-3 overflow-y-auto leading-relaxed" style="max-height:100px;min-height:40px"></div>
+      </div>
+      <div class="overflow-y-auto flex-1 pr-1" style="scrollbar-width:thin">
+        <div id="adviceBlocks" class="space-y-2 pb-2"></div>
+      </div>
+    </div>
+  </div>
+  <div id="batchResultView" class="hidden"></div>
+</section>
+
+<!-- HISTORY -->
+<section id="history" class="relative z-10 px-4 max-w-6xl mx-auto mb-12">
+  <div class="glass-strong rounded-3xl p-6 shadow-xl">
+    <button onclick="toggleHistory()" class="flex items-center gap-2 text-lg font-bold text-gray-800 cursor-pointer w-full">
+      <i data-lucide="history" class="w-5 h-5 text-primary-500"></i>
+      <span>数据仪表盘</span>
+      <span id="demoDataBadge" class="hidden text-xs font-semibold px-2.5 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-200">示例数据</span>
+      <i id="historyArrow" data-lucide="chevron-down" class="w-5 h-5 ml-auto transition-transform"></i>
+    </button>
+    <div id="historyContent" class="accordion-content">
+
+      <!-- Demo Data Banner -->
+      <div id="demoDataBanner" class="hidden mt-4 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-800">
+        <span>当前展示为前端内置的 <strong>【示例数据】</strong>（非真实业务历史），用于演示统计图表与趋势分析效果；开始真实检测后将记录本地数据。</span>
+        <div class="flex items-center gap-2 shrink-0">
+          <button type="button" onclick="clearDemoData()" class="px-2.5 py-1 rounded-lg bg-white border border-amber-300 text-amber-800 hover:bg-amber-100 transition cursor-pointer">清空示例数据</button>
+        </div>
+      </div>
+      <div id="emptyDataRestore" class="hidden mt-4 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 rounded-xl bg-gray-50 border border-gray-200 text-xs text-gray-600">
+        <span>当前暂无本地记录。</span>
+        <button type="button" onclick="restoreDemoData()" class="px-2.5 py-1 rounded-lg bg-white border border-emerald-300 text-emerald-700 hover:bg-emerald-50 transition cursor-pointer">恢复示例数据</button>
+      </div>
+
+      <!-- Row 1: Stat Cards -->
+      <div class="grid md:grid-cols-3 gap-4 mt-4">
+        <div class="stat-card">
+          <div class="stat-value" id="statTotal">0</div>
+          <div class="stat-label">累计诊断次数</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value" id="statAccuracy">--</div>
+          <div class="stat-label">平均置信度</div>
+        </div>
+        <div class="stat-card alert-card" id="riskCard">
+          <div class="stat-value" id="riskText">暂无预警</div>
+          <div class="stat-label">风险预警</div>
+        </div>
+      </div>
+
+      <!-- Row 2: Doughnut + Line -->
+      <div class="grid md:grid-cols-2 gap-4 mt-4">
+        <div class="chart-card">
+          <div id="doughnutChart" style="height:280px"></div>
+        </div>
+        <div class="chart-card">
+          <div class="flex items-center justify-between mb-2">
+            <span id="trendChartTitle" class="text-sm font-bold text-gray-700">病害趋势</span>
+            <div class="flex gap-1">
+              <button onclick="switchTrendRange(7)" id="trend7" class="tab-btn active">近7天</button>
+              <button onclick="switchTrendRange(30)" id="trend30" class="tab-btn">近30天</button>
+              <button onclick="switchTrendRange(90)" id="trend90" class="tab-btn">近三个月</button>
+              <button onclick="switchTrendRange(180)" id="trend180" class="tab-btn">近半年</button>
+            </div>
+          </div>
+          <div id="lineChart" style="height:280px"></div>
+        </div>
+      </div>
+
+      <!-- Row 3: Bar Chart -->
+      <div class="chart-card mt-4">
+        <div id="barChart" style="height:260px"></div>
+      </div>
+
+      <!-- Row 3.5: Disease-Climate Analysis -->
+      <div id="diseaseClimateCard" class="chart-card mt-4">
+        <div class="flex items-center gap-2 mb-4">
+          <i data-lucide="thermometer" class="w-5 h-5 text-orange-500"></i>
+          <span class="text-sm font-bold text-gray-700">病害与温湿度关系分析（示例参考）</span>
+        </div>
+        <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-3">
+          <!-- Black_rot -->
+          <div class="bg-gradient-to-br from-red-50 to-red-100/50 rounded-xl p-3 border border-red-200/50">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-3 h-3 rounded-full bg-red-500"></span>
+              <span class="text-xs font-bold text-red-700">黑腐病 Black_rot</span>
+            </div>
+            <div class="text-xs text-gray-600 space-y-1">
+              <div class="flex items-center gap-1">
+                <i data-lucide="thermometer-sun" class="w-3 h-3 text-orange-400"></i>
+                <span>温度：<b class="text-red-600">25-30°C</b></span>
+              </div>
+              <div class="flex items-center gap-1">
+                <i data-lucide="droplets" class="w-3 h-3 text-blue-400"></i>
+                <span>湿度：<b class="text-red-600">&gt;85%</b></span>
+              </div>
+              <p class="text-[11px] text-gray-500 mt-1">高温高湿环境下频发，雨季需重点防治</p>
+            </div>
+          </div>
+          <!-- Downy_mildew -->
+          <div class="bg-gradient-to-br from-purple-50 to-purple-100/50 rounded-xl p-3 border border-purple-200/50">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-3 h-3 rounded-full bg-purple-500"></span>
+              <span class="text-xs font-bold text-purple-700">霜霉病 Downy_mildew</span>
+            </div>
+            <div class="text-xs text-gray-600 space-y-1">
+              <div class="flex items-center gap-1">
+                <i data-lucide="thermometer" class="w-3 h-3 text-blue-400"></i>
+                <span>温度：<b class="text-purple-600">15-22°C</b></span>
+              </div>
+              <div class="flex items-center gap-1">
+                <i data-lucide="droplets" class="w-3 h-3 text-blue-400"></i>
+                <span>湿度：<b class="text-purple-600">&gt;80%</b></span>
+              </div>
+              <p class="text-[11px] text-gray-500 mt-1">低温高湿易发，春秋季节转换期高风险</p>
+            </div>
+          </div>
+          <!-- Esca -->
+          <div class="bg-gradient-to-br from-amber-50 to-amber-100/50 rounded-xl p-3 border border-amber-200/50">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+              <span class="text-xs font-bold text-amber-700">褐斑病 Esca</span>
+            </div>
+            <div class="text-xs text-gray-600 space-y-1">
+              <div class="flex items-center gap-1">
+                <i data-lucide="thermometer-sun" class="w-3 h-3 text-orange-400"></i>
+                <span>温度：<b class="text-amber-600">20-30°C</b></span>
+              </div>
+              <div class="flex items-center gap-1">
+                <i data-lucide="droplets" class="w-3 h-3 text-blue-400"></i>
+                <span>湿度：<b class="text-amber-600">&gt;75%</b></span>
+              </div>
+              <p class="text-[11px] text-gray-500 mt-1">温暖潮湿环境易发，注意通风降湿</p>
+            </div>
+          </div>
+          <!-- Leaf_blight -->
+          <div class="bg-gradient-to-br from-orange-50 to-orange-100/50 rounded-xl p-3 border border-orange-200/50">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-3 h-3 rounded-full bg-orange-500"></span>
+              <span class="text-xs font-bold text-orange-700">叶枯病 Leaf_blight</span>
+            </div>
+            <div class="text-xs text-gray-600 space-y-1">
+              <div class="flex items-center gap-1">
+                <i data-lucide="thermometer-sun" class="w-3 h-3 text-orange-400"></i>
+                <span>温度：<b class="text-orange-600">25-35°C</b></span>
+              </div>
+              <div class="flex items-center gap-1">
+                <i data-lucide="droplets" class="w-3 h-3 text-blue-400"></i>
+                <span>湿度：<b class="text-orange-600">&gt;70%</b></span>
+              </div>
+              <p class="text-[11px] text-gray-500 mt-1">高温多湿季节高发，夏季需加强监测</p>
+            </div>
+          </div>
+          <!-- Healthy -->
+          <div class="bg-gradient-to-br from-green-50 to-green-100/50 rounded-xl p-3 border border-green-200/50 md:col-span-2 lg:col-span-2">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="w-3 h-3 rounded-full bg-green-500"></span>
+              <span class="text-xs font-bold text-green-700">健康叶片 Healthy</span>
+            </div>
+            <div class="text-xs text-gray-600 space-y-1">
+              <div class="flex items-center gap-1">
+                <i data-lucide="thermometer" class="w-3 h-3 text-green-500"></i>
+                <span>适宜温度：<b class="text-green-600">20-28°C</b></span>
+              </div>
+              <div class="flex items-center gap-1">
+                <i data-lucide="droplets" class="w-3 h-3 text-green-500"></i>
+                <span>适宜湿度：<b class="text-green-600">60-75%</b></span>
+              </div>
+              <p class="text-[11px] text-gray-500 mt-1">保持适宜温湿度可有效预防各类病害，建议定期监测环境参数</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Row 4: Timeline -->
+      <div class="mt-4 border-l-2 border-primary-200 pl-4" style="max-height:300px;overflow-y:auto">
+        <div id="timeline" class="space-y-3"></div>
+      </div>
+
+    </div>
+  </div>
+</section>
+
+<!-- VIDEO DETECTION -->
+<section id="videoSection" class="relative z-10 px-4 max-w-6xl mx-auto mb-12 hidden">
+  <div class="glass-strong rounded-3xl p-6 shadow-xl">
+    <div class="flex items-center justify-between mb-4">
+      <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+        <i data-lucide="video" class="w-5 h-5 text-purple-500"></i>
+        <span id="videoTitle">视频实时检测</span>
+      </h3>
+      <div class="flex items-center gap-3">
+        <span id="videoStatus" class="text-sm text-gray-500"></span>
+        <button onclick="stopVideoDetect()" id="videoStopBtn" class="hidden items-center gap-1 text-sm bg-red-50 text-red-600 border border-red-200 rounded-lg px-3 py-1.5 hover:bg-red-100 transition cursor-pointer">
+          <i data-lucide="square" class="w-3 h-3"></i> 停止
+        </button>
+        <button onclick="exportVideoPDF()" id="videoExportBtn" class="hidden items-center gap-1.5 text-sm bg-gradient-to-r from-purple-500 to-purple-600 text-white font-bold px-4 py-1.5 rounded-lg shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer">
+          <i data-lucide="file-text" class="w-3.5 h-3.5"></i> 导出PDF
+        </button>
+      </div>
+    </div>
+    <div class="grid md:grid-cols-3 gap-4">
+      <!-- Main video frame -->
+      <div class="md:col-span-2">
+        <div class="bg-black rounded-xl overflow-hidden relative">
+          <img id="videoFrame" class="w-full rounded-xl" style="min-height:300px;background:#111" />
+          <div id="videoProgress" class="absolute bottom-0 left-0 right-0 h-1 bg-gray-700">
+            <div id="videoProgressBar" class="h-full bg-purple-500 transition-all" style="width:0%"></div>
+          </div>
+          <div id="videoTimestamp" class="absolute top-2 right-2 bg-black/70 text-white text-xs px-2 py-1 rounded">00:00</div>
+        </div>
+        <!-- Video info -->
+        <div id="videoInfo" class="flex items-center gap-4 text-sm text-gray-500 mt-2">
+          <span id="videoFps"></span>
+          <span id="videoResolution"></span>
+          <span id="videoDuration"></span>
+          <span id="videoInferTime"></span>
+        </div>
+      </div>
+      <!-- Detection sidebar -->
+      <div class="space-y-4">
+        <!-- Current detections -->
+        <div class="bg-white/60 rounded-xl p-4 border border-gray-100">
+          <h4 class="text-sm font-bold text-gray-700 mb-3">当前帧检测</h4>
+          <div id="videoDetections" class="space-y-2 text-sm">
+            <p class="text-gray-400 text-xs">等待检测...</p>
+          </div>
+        </div>
+        <!-- Statistics -->
+        <div class="bg-white/60 rounded-xl p-4 border border-gray-100">
+          <h4 class="text-sm font-bold text-gray-700 mb-3">累计统计</h4>
+          <div id="videoStats" class="space-y-2 text-sm">
+            <p class="text-gray-400 text-xs">暂无数据</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Video Analysis Section (hidden by default) -->
+    <div id="videoAnalysisSection" class="hidden mt-6 border-t border-gray-200 pt-6">
+      <div class="flex items-center gap-2 mb-4">
+        <i data-lucide="file-text" class="w-5 h-5 text-blue-500"></i>
+        <h4 class="text-sm font-bold text-gray-700">视频内容分析</h4>
+      </div>
+      <div class="bg-blue-50/50 rounded-xl p-5 border border-blue-100">
+        <p id="videoAnalysisText" class="text-sm text-blue-800 leading-relaxed whitespace-pre-wrap"></p>
+      </div>
+    </div>
+
+    <!-- AI Diagnosis Section (hidden by default) -->
+    <div id="videoAIDiagnosis" class="hidden mt-6 border-t border-gray-200 pt-6">
+      <div class="flex items-center gap-2 mb-4">
+        <i data-lucide="brain" class="w-5 h-5 text-purple-500"></i>
+        <h4 class="text-sm font-bold text-gray-700">AI 诊断建议</h4>
+      </div>
+      <!-- Thinking process -->
+      <div id="videoThinking" class="hidden mb-4">
+        <div class="flex items-center gap-2 mb-2">
+          <i data-lucide="sparkles" class="w-4 h-4 text-amber-500"></i>
+          <span class="text-xs font-bold text-amber-700">思考过程</span>
+        </div>
+        <div class="bg-amber-50/50 rounded-xl p-4 border border-amber-100 max-h-40 overflow-y-auto">
+          <p id="videoThinkingText" class="text-sm text-amber-800 leading-relaxed whitespace-pre-wrap"></p>
+        </div>
+      </div>
+      <!-- Advice -->
+      <div id="videoAdvice" class="bg-emerald-50/50 rounded-xl p-5 border border-emerald-100 max-h-80 overflow-y-auto">
+        <p id="videoAdviceText" class="text-sm text-emerald-800 leading-relaxed whitespace-pre-wrap"></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- BACK TO TOP -->
+<button id="backToTop" onclick="window.scrollTo({top:0,behavior:'smooth'})" class="fixed bottom-6 right-6 z-50 w-12 h-12 rounded-full bg-gradient-to-br from-primary-500 to-primary-700 text-white shadow-lg shadow-primary-500/30 flex items-center justify-center hover:scale-110 transition-all cursor-pointer opacity-0">
+  <i data-lucide="chevron-up" class="w-5 h-5"></i>
+</button>
+
+<!-- FOOTER -->
+<footer id="about" class="relative z-10 text-center py-8 text-sm text-gray-400">
+  &copy; 2026 DetectStack-LLM &middot; MDM · LXY · ZJH &middot; 通用目标检测示例骨架
+</footer>
+
+<script>
+// ===== HERO PARTICLES (Gold) =====
+(function(){
+  const c=document.getElementById('heroParticles'),ctx=c.getContext('2d');
+  let w,h,pts=[];
+  function resize(){w=c.width=innerWidth;h=c.height=innerHeight}
+  resize();window.addEventListener('resize',resize);
+  for(let i=0;i<80;i++) pts.push({x:Math.random()*w,y:Math.random()*h,r:Math.random()*3+1,dx:(Math.random()-.5)*.3,dy:(Math.random()-.5)*.3-.1,o:Math.random()*.5+.2});
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    pts.forEach(p=>{
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(251,191,36,${p.o})`;ctx.fill();
+      // Add glow
+      ctx.shadowBlur=10;ctx.shadowColor='rgba(251,191,36,0.3)';
+      p.x+=p.dx;p.y+=p.dy;
+      if(p.x<0||p.x>w)p.dx*=-1;if(p.y<0||p.y>h)p.dy*=-1;
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// Engine information is read-only: the backend selects the actual provider.
+const MODEL_PROFILES={'后端配置 LLM':{think:'',loading:'分析生成中'}};
+const CURRENT_MODEL='后端配置 LLM';
+function showBackendEngine(data){
+  const label=document.getElementById('modelBtnText');
+  const isMock=data && data.llm_configured===false;
+  const name=data && data.provider_name;
+  const value=isMock?'Mock 模拟':(name?'后端：'+name:'后端引擎待确认');
+  if(label) label.textContent=value;
+  const badge=document.getElementById('modelBadge');
+  if(badge) badge.textContent=value;
+  const specs=document.getElementById('modelSpecs');
+  if(specs) specs.textContent=isMock?'当前后端使用模拟分析':(name?'当前分析请求由该后端实际处理':'无法确认是否为模拟服务，请先核对后端配置');
+}
+
+// ===== DISEASE MODAL =====
+function showDiseaseModal(name,desc,advice){
+  document.getElementById('modalTitle').textContent=name;
+  document.getElementById('modalDesc').textContent=desc;
+  document.getElementById('modalAdvice').textContent=advice;
+  document.getElementById('diseaseModal').classList.add('show');
+  lucide.createIcons();
+}
+function closeDiseaseModal(e){
+  if(e.target===e.currentTarget) e.currentTarget.classList.remove('show');
+}
+
+// ===== WEATHER =====
+(function(){
+  const temps=[24,25,26,27,28,29,30,31];
+  const humids=[55,58,60,62,65,68,70,72];
+  const lights=['充足','较强','适中','良好'];
+  const winds=['1级','2级','2级','3级'];
+  const r=arr=>arr[Math.floor(Math.random()*arr.length)];
+  document.getElementById('weatherTemp').textContent=r(temps)+'°C';
+  document.getElementById('weatherHumid').textContent=r(humids)+'%';
+  document.getElementById('weatherLight').textContent=r(lights);
+  document.getElementById('weatherWind').textContent=r(winds);
+
+  document.getElementById('weatherLocation').textContent='示例环境';
+})();
+
+// ===== ENTER APP =====
+function enterApp(){
+  const hero=document.getElementById('heroCover');
+  hero.style.transition='opacity 0.8s ease, transform 0.8s ease';
+  hero.style.opacity='0';
+  hero.style.transform='scale(1.1)';
+  setTimeout(()=>{hero.style.display='none'},800);
+}
+
+// ===== PARTICLES (Main page) =====
+(function(){
+  const c=document.getElementById('particles'),ctx=c.getContext('2d');
+  let w,h,pts=[];
+  function resize(){w=c.width=innerWidth;h=c.height=innerHeight}
+  resize();window.addEventListener('resize',resize);
+  for(let i=0;i<60;i++) pts.push({x:Math.random()*w,y:Math.random()*h,r:Math.random()*3+1,dx:(Math.random()-.5)*.4,dy:(Math.random()-.5)*.4,o:Math.random()*.4+.15});
+  function draw(){
+    ctx.clearRect(0,0,w,h);
+    pts.forEach(p=>{
+      ctx.beginPath();ctx.arc(p.x,p.y,p.r,0,Math.PI*2);
+      ctx.fillStyle=`rgba(16,185,129,${p.o})`;ctx.fill();
+      p.x+=p.dx;p.y+=p.dy;
+      if(p.x<0||p.x>w)p.dx*=-1;if(p.y<0||p.y>h)p.dy*=-1;
+    });
+    requestAnimationFrame(draw);
+  }
+  draw();
+})();
+
+// ===== NAV SHADOW =====
+window.addEventListener('scroll',()=>{
+  document.getElementById('navbar').classList.toggle('shadow-xl',scrollY>30);
+  // back to top button
+  const btt=document.getElementById('backToTop');
+  if(btt)btt.classList.toggle('opacity-0',scrollY<400);
+});
+
+// ===== COUNTER ANIMATION =====
+const counters=document.querySelectorAll('.counter');
+const observer=new IntersectionObserver(entries=>{
+  entries.forEach(e=>{
+    if(e.isIntersecting){
+      const el=e.target,target=+el.dataset.target;
+      let cur=0;
+      const step=Math.max(1,Math.floor(target/40));
+      const timer=setInterval(()=>{
+        cur+=step;
+        if(cur>=target){cur=target;clearInterval(timer)}
+        el.textContent=cur;
+      },30);
+      observer.unobserve(el);
+    }
+  });
+},{threshold:0.5});
+counters.forEach(c=>observer.observe(c));
+
+// ===== TOAST =====
+function showToast(msg,type='success'){
+  const c=document.getElementById('toastContainer');
+  const t=document.createElement('div');
+  t.className=`toast ${type}`;
+  t.textContent=msg;
+  c.appendChild(t);
+  requestAnimationFrame(()=>t.classList.add('show'));
+  setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),400)},3000);
+}
+
+// Missing optional icons must not prevent file inputs or camera controls initializing.
+if(!window.lucide)window.lucide={createIcons(){}};
+lucide.createIcons();
+
+// ===== UPLOAD =====
+const dropZone=document.getElementById('dropZone'),fileInput=document.getElementById('fileInput'),folderInput=document.getElementById('folderInput'),previewWrap=document.getElementById('previewWrap'),uploadContent=document.getElementById('uploadContent'),previewGrid=document.getElementById('previewGrid'),fileCount=document.getElementById('fileCount'),clearBtn=document.getElementById('clearBtn');
+let currentFiles=[];
+['dragenter','dragover'].forEach(e=>dropZone.addEventListener(e,ev=>{ev.preventDefault();dropZone.classList.add('dragover')}));
+['dragleave','drop'].forEach(e=>dropZone.addEventListener(e,ev=>{ev.preventDefault();dropZone.classList.remove('dragover')}));
+dropZone.addEventListener('drop',e=>{
+  e.preventDefault();
+  const allFiles=Array.from(e.dataTransfer.files);
+  const videoFile=allFiles.find(f=>f.type.startsWith('video/'));
+  if(videoFile){
+    startVideoDetect(videoFile);
+    return;
+  }
+  const files=allFiles.filter(f=>f.type.startsWith('image/'));
+  if(files.length>0)handleFiles(files);
+});
+fileInput.addEventListener('change',e=>{
+  const files=Array.from(e.target.files).filter(f=>f.type.startsWith('image/'));
+  if(files.length>0)handleFiles(files);
+});
+folderInput.addEventListener('change',e=>{
+  const files=Array.from(e.target.files).filter(f=>f.type.startsWith('image/'));
+  if(files.length>0)handleFiles(files);
+});
+
+function handleFiles(files){
+  currentFiles=files;
+  previewGrid.innerHTML='';
+  const maxPreview=6;
+  files.slice(0,maxPreview).forEach(f=>{
+    const reader=new FileReader();
+    reader.onload=e=>{
+      const div=document.createElement('div');
+      div.className='relative rounded-lg overflow-hidden';
+      div.innerHTML=`<img src="${e.target.result}" class="w-full h-24 object-cover rounded-lg" /><div class="absolute bottom-0 left-0 right-0 bg-black/50 text-white text-xs p-1 truncate">${displayText(f.name)}</div>`;
+      previewGrid.appendChild(div);
+    };
+    reader.readAsDataURL(f);
+  });
+  if(files.length>maxPreview){
+    const div=document.createElement('div');
+    div.className='flex items-center justify-center bg-gray-100 rounded-lg h-24';
+    div.innerHTML=`<span class="text-gray-500 text-sm">+${files.length-maxPreview} 张</span>`;
+    previewGrid.appendChild(div);
+  }
+  fileCount.textContent=`已选择 ${files.length} 张图片`;
+  uploadContent.classList.add('hidden');
+  previewWrap.classList.remove('hidden');
+  clearBtn.classList.remove('hidden');
+  clearBtn.classList.add('flex');
+}
+
+let _sampleCursor=0;
+let _cachedSamples=null;
+async function loadSampleImage(){
+  try{
+    if(!_cachedSamples){
+      const res=await fetch('/api/v1/samples');
+      if(!res.ok) throw new Error('HTTP '+res.status);
+      const data=await res.json();
+      _cachedSamples=Array.isArray(data.samples)?data.samples:[];
+    }
+    if(_cachedSamples.length===0){
+      showToast('当前服务未提供内置示例图，请手动上传图片','info');
+      return;
+    }
+    const sample=_cachedSamples[_sampleCursor % _cachedSamples.length];
+    _sampleCursor+=1;
+    const imgRes=await fetch(sample.url);
+    if(!imgRes.ok) throw new Error('HTTP '+imgRes.status);
+    const blob=await imgRes.blob();
+    const file=new File([blob], sample.name, {type: blob.type || 'image/jpeg'});
+    handleFiles([file]);
+    showToast('已载入示例图：'+sample.name+'，点击「开始诊断」即可体验','success');
+  }catch(_e){
+    showToast('无法加载内置示例图，请确认本地后端已启动','error');
+  }
+}
+
+function clearFiles(){
+  currentFiles=[];
+  allResults=[];
+  lastDiagData=null;
+  fileInput.value='';
+  folderInput.value='';
+  previewWrap.classList.add('hidden');
+  uploadContent.classList.remove('hidden');
+  clearBtn.classList.add('hidden');
+  clearBtn.classList.remove('flex');
+  document.getElementById('results').classList.add('hidden');
+  const batchView=document.getElementById('batchResultView');
+  if(batchView){batchView.classList.add('hidden');batchView.innerHTML='';}
+  const singleView=document.getElementById('singleResultView');
+  if(singleView)singleView.classList.remove('hidden');
+  const backBtn=document.getElementById('backToBatchBtn');
+  if(backBtn){backBtn.classList.add('hidden');backBtn.classList.remove('flex');}
+}
+
+document.getElementById('confSlider').addEventListener('input',e=>{document.getElementById('confVal').textContent=parseFloat(e.target.value).toFixed(2)});
+
+// ===== DIAGNOSE =====
+let allResults=[];
+async function startDiagnose(){
+  console.log('startDiagnose called, currentFiles.length:', currentFiles.length);
+  if(currentFiles.length===0){alert('请先上传检测图片 / 视频');return}
+  const btn=document.getElementById('diagnoseBtn'),btnText=document.getElementById('btnText'),scanLine=document.getElementById('scanLine');
+  const conf=document.getElementById('confSlider').value;
+  const mode=document.getElementById('modeSelect').value;
+  btn.disabled=true;scanLine.classList.add('active');
+  allResults=[];
+  console.log('Starting diagnosis with mode:', mode);
+
+  if(currentFiles.length===1){
+    btnText.textContent='诊断中...';
+    showLoadingState();
+    const form=new FormData();
+    form.append('image',currentFiles[0]);
+    form.append('conf',conf);
+    form.append('mode',mode);
+    console.log('Fetching /api/diagnose-stream...');
+    try{
+      const res=await fetch('/api/diagnose-stream',{method:'POST',body:form});
+      console.log('Response received, status:', res.status);
+      if(!res.ok)throw new Error('请求失败: '+res.status);
+      const reader=res.body.getReader();
+      const decoder=new TextDecoder();
+      let buffer='',terminal=false;
+
+      while(true){
+        const{done,value}=await reader.read();
+        if(done)break;
+        buffer+=decoder.decode(value,{stream:true});
+        const lines=buffer.split('\n');
+        buffer=lines.pop()||'';
+
+        for(const line of lines){
+          if(line.startsWith('data: ')){
+            try{
+              const data=JSON.parse(line.substring(6));
+              console.log('Received event:', data.type);
+              handleStreamEvent(data);
+              if(data.type==='done'||data.type==='error')terminal=true;
+            }catch(e){console.error('Parse error:',e)}
+          }
+        }
+      }
+      if(!terminal)throw new Error('诊断连接提前结束');
+    }catch(err){
+      console.error('Stream error:',err);
+      failSingleResult(err.message);
+      showToast('诊断失败: '+err.message,'error');
+      btn.disabled=false;btnText.textContent='开始诊断';scanLine.classList.remove('active');
+    }
+  }else{
+    btnText.textContent=`批量诊断 0/${currentFiles.length}`;
+    const form=new FormData();
+    currentFiles.forEach(f=>form.append('images',f));
+    form.append('conf',conf);
+    form.append('mode',mode);
+    try{
+      const res=await fetch('/api/batch-diagnose',{method:'POST',body:form});
+      const data=await res.json();
+      if(data.error){showToast(data.error,'error');return}
+      if(!res.ok||!Array.isArray(data.results))throw new Error('HTTP '+res.status);
+      const successful=data.results.filter(r=>r&&!r.error);
+      successful.forEach(r=>addToHistory(r,false));
+      if(successful.length)renderHistory();
+      showBatchResults(data.results);
+      showToast('批量结果：成功 '+successful.length+'，失败 '+(data.results.length-successful.length), successful.length===data.results.length?'success':'info');
+    }catch(err){showToast('批量诊断失败: '+err.message,'error')}
+    finally{btn.disabled=false;btnText.textContent='开始诊断';scanLine.classList.remove('active');}
+  }
+  btn.disabled=false;btnText.textContent='开始诊断';scanLine.classList.remove('active');
+}
+
+// ===== LOADING STATE =====
+function showLoadingState(){
+  lastDiagData=null;
+  streamData={};
+  const exportBtn=document.getElementById('exportBtn');
+  if(exportBtn)exportBtn.disabled=true;
+  document.getElementById('results').classList.remove('hidden');
+  const singleView=document.getElementById('singleResultView');
+  if(singleView)singleView.classList.remove('hidden');
+  const batchView=document.getElementById('batchResultView');
+  if(batchView)batchView.classList.add('hidden');
+  const backBtn=document.getElementById('backToBatchBtn');
+  if(backBtn){backBtn.classList.add('hidden');backBtn.classList.remove('flex');}
+  document.getElementById('resultImg').src='';
+  document.getElementById('inferTime').textContent='检测中...';
+  document.getElementById('detCount').textContent='';
+  document.getElementById('severityBadges').innerHTML='';
+  const _mp=MODEL_PROFILES[CURRENT_MODEL]||MODEL_PROFILES['后端配置 LLM'];
+  document.getElementById('thinkText').textContent=_mp.loading+'...';
+  document.getElementById('adviceBlocks').innerHTML='<div class="text-center py-8"><div class="inline-block w-8 h-8 border-4 border-primary-200 border-t-primary-500 rounded-full animate-spin"></div><p class="text-gray-500 mt-3">'+CURRENT_MODEL+' 正在生成诊断建议...</p></div>';
+  document.getElementById('results').scrollIntoView({behavior:'smooth'});
+}
+
+// ===== STREAM HANDLER =====
+let streamData={};
+let fullAdviceText="";
+let lastRenderedCount=0;
+
+let ACTIVE_PROFILE_ID='cucumber_disease';
+let ACTIVE_PROFILE_NAME='';
+let NORMAL_CLASSES=new Set(['Healthy']);
+let NO_DETECTION_STATUS='unknown';
+let CLASS_CN={'Black_rot':'黑腐病','Downey_mildew':'霜霉病','Esca':'褐斑病','Leaf_blight':'叶枯病','Healthy':'健康'};
+let SERVER_MOCK_MODE=true;
+let _defaultCucumberClassesTitle=null;
+let _defaultCucumberClassesHtml=null;
+
+function renderDomainClassCards(classesList, clsEntries, expanded){
+  if(!classesList) return;
+  classesList.innerHTML='';
+  const limit=expanded?clsEntries.length:6;
+  clsEntries.slice(0,limit).forEach(([rawKey,dispName])=>{
+    const isNorm=isNormalClass(rawKey);
+    const item=document.createElement('div');
+    item.className='disease-card flex-1';
+    item.addEventListener('click',()=>showDiseaseModal(
+      String(dispName),
+      '当前配置类别标识：'+rawKey+'（'+(isNorm?'正常/合格类':'异常/关注类')+'）',
+      '可在 profiles/'+ACTIVE_PROFILE_ID+'.yaml 中自定义展示名、颜色、严重度与 LLM 提示词模板。'
+    ));
+    const thumb=document.createElement('div');
+    thumb.className='disease-thumb';
+    thumb.style.background=isNorm?'#dcfce7':'#fef3c7';
+    thumb.textContent=isNorm?'✓':'!';
+    const meta=document.createElement('div');
+    const nEl=document.createElement('div');
+    nEl.className='disease-name';
+    nEl.textContent=String(dispName);
+    const sEl=document.createElement('div');
+    sEl.className='disease-sub';
+    sEl.textContent=rawKey+' · '+(isNorm?'正常类':'关注类');
+    meta.appendChild(nEl);
+    meta.appendChild(sEl);
+    item.appendChild(thumb);
+    item.appendChild(meta);
+    classesList.appendChild(item);
+  });
+  if(expanded){
+    classesList.style.maxHeight='340px';
+    classesList.style.overflowY='auto';
+  }else{
+    classesList.style.maxHeight='';
+    classesList.style.overflowY='';
+  }
+  if(clsEntries.length>6){
+    const toggleBtn=document.createElement('button');
+    toggleBtn.type='button';
+    toggleBtn.className='mt-1 w-full text-center text-xs font-medium text-emerald-700 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 rounded-lg py-1.5 cursor-pointer transition';
+    toggleBtn.textContent=expanded
+      ? '收起（仅显示前 6 个）'
+      : '展开全部 '+clsEntries.length+' 个类别';
+    toggleBtn.addEventListener('click',()=>renderDomainClassCards(classesList, clsEntries, !expanded));
+    classesList.appendChild(toggleBtn);
+  }
+}
+
+function displayText(value){
+  const node=document.createElement('span');
+  node.textContent=String(value);
+  return node.innerHTML;
+}
+
+function isNormalClass(cls){
+  return Boolean(cls && NORMAL_CLASSES.has(cls));
+}
+
+async function hydrateProfileFromServer(){
+  try{
+    const base=((typeof window!=='undefined'&&(window.DETECTSTACK_API_BASE||window.SERVER_URL))||'').replace(/\/+$/,'');
+    const r=await fetch(base+'/api/health');
+    if(!r.ok){
+      SERVER_MOCK_MODE=true;
+      if(typeof showBackendEngine==='function')showBackendEngine(null);
+      if(typeof document!=='undefined'){
+        const bar=document.getElementById('runtimeStatusBar');
+        const modeBadge=document.getElementById('statusModeBadge');
+        if(bar && modeBadge){
+          bar.classList.remove('hidden');
+          modeBadge.textContent='后端配置异常（HTTP '+r.status+'）';
+          modeBadge.className='inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-red-100 text-red-800 border border-red-200';
+        }
+      }
+      return;
+    }
+    const data=await r.json();
+    if(data.profile) ACTIVE_PROFILE_ID=data.profile;
+    const suffix=ACTIVE_PROFILE_ID==='cucumber_disease'?'':':'+ACTIVE_PROFILE_ID;
+    HISTORY_KEY='detectstack_llm_history'+suffix;
+    DEMO_VER_KEY='detectstack_demo_ver'+suffix;
+    if(data.profile_name) ACTIVE_PROFILE_NAME=data.profile_name;
+    if(Array.isArray(data.normal_classes) && data.normal_classes.length>0){
+      NORMAL_CLASSES=new Set(data.normal_classes);
+    }else if(data.profile && data.profile!=='cucumber_disease'){
+      NORMAL_CLASSES=new Set();
+    }
+    if(data.no_detection_status) NO_DETECTION_STATUS=data.no_detection_status;
+    if(data.classes && typeof data.classes==='object' && Object.keys(data.classes).length>0){
+      CLASS_CN=Object.assign({}, data.classes);
+    }
+    if(Array.isArray(data.report_sections) && data.report_sections.length>0){
+      MODULE_NAMES.length=0;
+      data.report_sections.forEach(s=>MODULE_NAMES.push(String(s)));
+    }
+    SERVER_MOCK_MODE=Boolean(data.mock_mode);
+    if(typeof showBackendEngine==='function')showBackendEngine(data);
+    if(typeof document!=='undefined'){
+      const bar=document.getElementById('runtimeStatusBar');
+      const modeBadge=document.getElementById('statusModeBadge');
+      const profileChip=document.getElementById('statusProfileChip');
+      const detChip=document.getElementById('statusDetectorChip');
+      const provChip=document.getElementById('statusProviderChip');
+      if(bar && modeBadge && profileChip && detChip && provChip){
+        bar.classList.remove('hidden');
+        const detIsMock=data.detector_backend==='mock';
+        const llmIsMock=!data.llm_configured;
+        if(detIsMock && llmIsMock){
+          modeBadge.textContent='Mock 演示模式';
+          modeBadge.className='inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-800 border border-amber-200';
+        }else if(detIsMock || llmIsMock){
+          modeBadge.textContent='混合模式（含 Mock）';
+          modeBadge.className='inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-amber-100 text-amber-800 border border-amber-200';
+        }else if(data.detector_loaded){
+          modeBadge.textContent='真实引擎已加载';
+          modeBadge.className='inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
+        }else{
+          modeBadge.textContent='已配置真实模型（待推理验证）';
+          modeBadge.className='inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-blue-100 text-blue-800 border border-blue-200';
+        }
+        profileChip.textContent='Profile: '+(data.profile||'unknown');
+        detChip.textContent='Detector: '+(data.detector_backend||'unknown');
+        const llmLabel=data.provider_name?(data.provider_name+(data.ai_model?' / '+data.ai_model:'')):'unknown';
+        provChip.textContent='LLM: '+llmLabel;
+      }
+      if(typeof data.default_conf==='number' && !Number.isNaN(data.default_conf)){
+        const slider=document.getElementById('confSlider');
+        const val=document.getElementById('confVal');
+        if(slider) slider.value=String(data.default_conf);
+        if(val) val.textContent=data.default_conf.toFixed(2);
+      }
+      const isDefaultCucumber=ACTIVE_PROFILE_ID==='cucumber_disease';
+      const envCard=document.getElementById('envMonitorCard');
+      if(envCard) envCard.classList.toggle('hidden', !isDefaultCucumber);
+      const climateCard=document.getElementById('diseaseClimateCard');
+      if(climateCard) climateCard.classList.toggle('hidden', !isDefaultCucumber);
+      const trendTitle=document.getElementById('trendChartTitle');
+      if(trendTitle) trendTitle.textContent=isDefaultCucumber?'病害趋势':'检测趋势';
+      const clsEntries=data.classes && typeof data.classes==='object'?Object.entries(data.classes):[];
+      const heroCount=document.getElementById('heroClassCount');
+      const heroLabel=document.getElementById('heroClassLabel');
+      if(heroCount && clsEntries.length>0){
+        heroCount.dataset.target=String(clsEntries.length);
+        heroCount.textContent=String(clsEntries.length);
+      }
+      if(heroLabel) heroLabel.textContent=isDefaultCucumber?'病害种类':'检测类别';
+      const classesTitle=document.getElementById('domainClassesTitle');
+      const classesList=document.getElementById('domainClassesList');
+      if(classesList && _defaultCucumberClassesHtml===null){
+        _defaultCucumberClassesHtml=classesList.innerHTML;
+        _defaultCucumberClassesTitle=classesTitle?classesTitle.textContent:'参考示例类别（可替换）';
+      }
+      if(!isDefaultCucumber && classesList && clsEntries.length>0){
+        if(classesTitle) classesTitle.textContent=(ACTIVE_PROFILE_NAME||ACTIVE_PROFILE_ID)+' · 当前类别';
+        renderDomainClassCards(classesList, clsEntries, false);
+      }else if(isDefaultCucumber && classesList && _defaultCucumberClassesHtml!==null){
+        if(classesTitle) classesTitle.textContent=_defaultCucumberClassesTitle||'参考示例类别（可替换）';
+        classesList.innerHTML=_defaultCucumberClassesHtml;
+        classesList.style.maxHeight='';
+        classesList.style.overflowY='';
+      }
+    }
+  }catch(_e){
+    SERVER_MOCK_MODE=true;
+    if(typeof showBackendEngine==='function')showBackendEngine(null);
+    if(typeof document!=='undefined'){
+      const badge=document.getElementById('statusModeBadge');
+      if(badge){ badge.textContent='未连接后端（运行模式未知）'; badge.className='text-red-700'; }
+      document.getElementById('runtimeStatusBar')?.classList.remove('hidden');
+    }
+  }
+}
+document.addEventListener('DOMContentLoaded', async()=>{ await hydrateProfileFromServer(); renderHistory(); });
+
+function markInferenceVerified(){
+  if(SERVER_MOCK_MODE || typeof document==='undefined') return;
+  const badge=document.getElementById('statusModeBadge');
+  if(badge){
+    badge.textContent='真实推理已验证';
+    badge.className='inline-flex items-center gap-1 px-2.5 py-1 rounded-full font-semibold bg-emerald-100 text-emerald-800 border border-emerald-200';
+  }
+}
+
+function handleStreamEvent(data){
+  console.log('Event:', data.type, data.content ? data.content.substring(0, 50) : '');
+  if(data.type==='detection'){
+    streamData=data;
+    document.getElementById('resultImg').src='data:image/jpeg;base64,'+data.image;
+    document.getElementById('inferTime').textContent='推理耗时: '+data.time_ms.toFixed(0)+'ms';
+
+    const dets=Array.isArray(data.detections)?data.detections:[];
+    const abnormalDets=dets.filter(d=>!isNormalClass(d.class));
+    if(dets.length===0){
+      document.getElementById('detCount').textContent=NO_DETECTION_STATUS==='unknown'?'未检测到目标（待复核）':'未检测到目标';
+    }else if(abnormalDets.length>0){
+      document.getElementById('detCount').textContent=ACTIVE_PROFILE_ID==='cucumber_disease'
+        ? '检测到 '+abnormalDets.length+' 个病害'
+        : '检测到 '+abnormalDets.length+' 个异常目标';
+    }else{
+      document.getElementById('detCount').textContent=ACTIVE_PROFILE_ID==='cucumber_disease'
+        ? '叶片健康'
+        : '目标状态正常';
+    }
+
+    const badges=document.getElementById('severityBadges');
+    badges.innerHTML='';
+    if(dets.length===0){
+      const span=document.createElement('span');
+      span.className='inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-gray-100 text-gray-600 border border-gray-200';
+      span.innerHTML='<span class="w-1.5 h-1.5 rounded-full bg-gray-400"></span>未知 / 待人工复核';
+      badges.appendChild(span);
+    }
+    dets.forEach(d=>{
+      const conf=d.confidence||0;
+      if(isNormalClass(d.class)){
+        const span=document.createElement('span');
+        span.className='inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-green-50 text-green-600 border border-green-200';
+        span.innerHTML='<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>'+displayText(CLASS_CN[d.class]||d.class);
+        badges.appendChild(span);
+      }else{
+        const cls=conf>=0.9?'severity-high':conf>=0.7?'severity-mid':'severity-low';
+        const label='置信度 '+Math.round(conf*100)+'%';
+        const span=document.createElement('span');
+        span.className=`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full ${cls}`;
+        span.innerHTML=`<span class="w-1.5 h-1.5 rounded-full ${conf>=0.9?'bg-red-500':conf>=0.7?'bg-amber-500':'bg-green-500'}"></span>${displayText(CLASS_CN[d.class]||d.class)} · ${label}`;
+        badges.appendChild(span);
+      }
+    });
+
+    document.getElementById('thinkText').textContent='';
+    document.getElementById('adviceBlocks').innerHTML='';
+    fullAdviceText="";
+    lastRenderedCount=0;
+  }
+  else if(data.type==='thinking'){
+    console.log('Updating thinkText:', data.content.substring(0, 30));
+    const _mp3=MODEL_PROFILES[CURRENT_MODEL]||MODEL_PROFILES['后端配置 LLM'];
+    document.getElementById('thinkText').textContent=_mp3.think+data.content;
+    document.getElementById('thinkText').scrollTop=document.getElementById('thinkText').scrollHeight;
+  }
+  else if(data.type==='advice_chunk'){
+    fullAdviceText+=data.content;
+    // Show raw text during streaming
+    document.getElementById('adviceBlocks').innerHTML='<div class="text-sm text-gray-600 leading-relaxed whitespace-pre-wrap">'+displayText(fullAdviceText)+'</div>';
+  }
+  else if(data.type==='advice_done'){
+    console.log('advice_done received, content length:', data.content.length);
+    console.log('advice_done full content:', data.content);
+    fullAdviceText=data.content;
+    renderAdviceBlocks(fullAdviceText);
+    lastDiagData=streamData;
+    lastDiagData.advice=fullAdviceText;
+    const exportBtn=document.getElementById('exportBtn');
+    if(exportBtn)exportBtn.disabled=false;
+    addToHistory(lastDiagData);
+  }
+  else if(data.type==='done'){
+    if(lastDiagData)markInferenceVerified();
+    const btn=document.getElementById('diagnoseBtn'),btnText=document.getElementById('btnText'),scanLine=document.getElementById('scanLine');
+    btn.disabled=false;btnText.textContent='开始诊断';scanLine.classList.remove('active');
+    showToast('诊断完成！','success');
+  }
+  else if(data.type==='error'){
+    failSingleResult(data.content||'诊断未完成');
+    showToast(data.content,'error');
+    const btn=document.getElementById('diagnoseBtn'),btnText=document.getElementById('btnText'),scanLine=document.getElementById('scanLine');
+    btn.disabled=false;btnText.textContent='开始诊断';scanLine.classList.remove('active');
+  }
+}
+
+function failSingleResult(message){
+  lastDiagData=null;
+  const btn=document.getElementById('exportBtn');
+  if(btn)btn.disabled=true;
+  document.getElementById('inferTime').textContent='诊断未完成';
+  document.getElementById('thinkText').textContent='';
+  document.getElementById('adviceBlocks').textContent=message;
+}
+function renderAdviceBlocks(text){
+  const container=document.getElementById('adviceBlocks');
+  const blocks=parseAdvice(text);
+  console.log('renderAdviceBlocks called, blocks count:', blocks.length);
+
+  container.innerHTML='';
+  for(let i=0;i<blocks.length;i++){
+    const blockText=blocks[i];
+    const hasContent=blockText&&blockText!=='暂无数据';
+    const div=document.createElement('div');
+    div.className='border border-gray-100 rounded-xl overflow-hidden';
+    div.innerHTML=`
+      <div class="flex items-center gap-2 w-full px-4 py-2.5">
+        <button type="button" onclick="const box=this.parentElement.nextElementSibling;box.classList.toggle('open');this.querySelector('.acc-icon').classList.toggle('rotate-180')" class="flex items-center gap-2 flex-1 text-left hover:bg-gray-50 rounded-lg py-0.5 transition cursor-pointer">
+          <i data-lucide="${MODULE_ICONS[i]||'info'}" class="w-4 h-4 text-primary-500"></i>
+          <span class="font-bold text-sm text-gray-700 flex-1">${displayText(MODULE_NAMES[i]||'建议')}</span>
+          <i data-lucide="chevron-down" class="acc-icon w-4 h-4 text-gray-400 transition-transform"></i>
+        </button>
+        ${hasContent?`<button type="button" onclick="speakText(this.closest('.border').querySelector('.advice-text').textContent)" class="p-1 rounded-md hover:bg-blue-100 transition cursor-pointer" title="朗读此段">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5 text-blue-500"></i>
+        </button>`:''}
+      </div>
+      <div class="accordion-content open">
+        <p class="advice-text px-4 pb-3 text-sm text-gray-600 leading-relaxed">${hasContent?displayText(blockText):'加载中...'}</p>
+      </div>`;
+    container.appendChild(div);
+  }
+  lucide.createIcons();
+}
+
+// ===== SHOW RESULTS =====
+const MODULE_NAMES=['病害描述','发病原因','不治疗后果','救治措施','预防管理','易混淆病害区分','安全注意事项'];
+const MODULE_ICONS=['bug','cloud-rain','alert-triangle','pill','shield','help-circle','hard-hat'];
+
+function showBatchResults(results){
+  allResults=results;
+  if(Array.isArray(results) && results.some(r=>r && !r.error)){
+    markInferenceVerified();
+  }
+  const resultsSection=document.getElementById('results');
+  resultsSection.classList.remove('hidden');
+  const singleView=document.getElementById('singleResultView');
+  if(singleView)singleView.classList.add('hidden');
+  const backBtn=document.getElementById('backToBatchBtn');
+  if(backBtn){backBtn.classList.add('hidden');backBtn.classList.remove('flex');}
+  const batchView=document.getElementById('batchResultView');
+  batchView.classList.remove('hidden');
+  batchView.innerHTML=`
+    <div class="glass-strong rounded-3xl p-6 shadow-xl fade-in-up">
+      <h3 class="font-bold text-gray-800 mb-4 flex items-center gap-2">
+        <i data-lucide="images" class="w-5 h-5 text-primary-500"></i>
+        批量诊断结果 <span class="text-sm font-normal text-gray-500">(${results.length} 张)</span>
+      </h3>
+      <div class="flex gap-3 mb-4">
+        <button onclick="exportBatchPDF()" id="batchExportBtn" class="flex items-center gap-2 bg-gradient-to-r from-primary-500 to-primary-600 text-white font-bold px-4 py-2 rounded-xl shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer">
+          <i data-lucide="file-down" class="w-4 h-4"></i> 导出成功项 PDF
+        </button>
+      </div>
+      <div class="grid md:grid-cols-2 lg:grid-cols-3 gap-4" id="batchGrid"></div>
+    </div>
+  `;
+  if(typeof lucide!=='undefined')lucide.createIcons();
+
+  const grid=document.getElementById('batchGrid');
+  results.forEach((data,i)=>{
+    if(data.error){
+      const errDiv=document.createElement('div');
+      errDiv.className='border border-red-200 rounded-xl p-4 bg-red-50';
+      errDiv.innerHTML=`<p class="text-red-600 text-sm">${displayText(data.filename||'图片 '+(i+1))}: ${displayText(data.error)}</p>`;
+      grid.appendChild(errDiv);
+      return;
+    }
+    const div=document.createElement('div');
+    div.className='border border-gray-100 rounded-xl overflow-hidden hover:shadow-md transition cursor-pointer';
+    div.onclick=()=>showSingleResult(data);
+    div.innerHTML=`
+      <img src="data:image/jpeg;base64,${data.image}" class="w-full h-48 object-cover" />
+      <div class="p-3">
+        <p class="text-sm font-bold text-gray-700 truncate">${displayText(data.filename||'图片 '+(i+1))}</p>
+        <div class="flex items-center gap-2 mt-1">
+          <span class="text-xs text-gray-500">${data.detections.length} 个${ACTIVE_PROFILE_ID==='cucumber_disease'?'病害':'目标'}</span>
+          <span class="text-xs text-gray-500">${data.time_ms.toFixed(0)}ms</span>
+        </div>
+        <div class="flex flex-wrap gap-1 mt-2">
+          ${data.detections.map(d=>{
+            const label=displayText(CLASS_CN[d.class]||d.class);
+            if(isNormalClass(d.class)){
+              return `<span class="text-xs px-1.5 py-0.5 rounded-full bg-green-50 text-green-600 border border-green-200">${label}</span>`;
+            }
+            const conf=d.confidence||0;
+            const cls=conf>=0.9?'severity-high':conf>=0.7?'severity-mid':'severity-low';
+            return `<span class="text-xs px-1.5 py-0.5 rounded-full ${cls}">${label}</span>`;
+          }).join('')}
+        </div>
+      </div>
+    `;
+    grid.appendChild(div);
+  });
+  resultsSection.scrollIntoView({behavior:'smooth'});
+}
+
+function backToBatchResults(){
+  const singleView=document.getElementById('singleResultView');
+  if(singleView)singleView.classList.add('hidden');
+  const batchView=document.getElementById('batchResultView');
+  if(batchView)batchView.classList.remove('hidden');
+  const backBtn=document.getElementById('backToBatchBtn');
+  if(backBtn){backBtn.classList.add('hidden');backBtn.classList.remove('flex');}
+}
+
+function showSingleResult(data){
+  showResults(data, false);
+  const backBtn=document.getElementById('backToBatchBtn');
+  if(backBtn && Array.isArray(allResults) && allResults.length>0){
+    backBtn.classList.remove('hidden');
+    backBtn.classList.add('flex');
+  }
+}
+
+let lastDiagData=null;
+
+function showResults(data, recordHistory=true){
+  lastDiagData=data;
+  const exportBtn=document.getElementById('exportBtn');
+  if(exportBtn)exportBtn.disabled=false;
+  if(recordHistory)addToHistory(data);
+  document.getElementById('results').classList.remove('hidden');
+  const singleView=document.getElementById('singleResultView');
+  if(singleView)singleView.classList.remove('hidden');
+  const batchView=document.getElementById('batchResultView');
+  if(batchView)batchView.classList.add('hidden');
+  document.getElementById('resultImg').src='data:image/jpeg;base64,'+data.image;
+  document.getElementById('inferTime').textContent='推理耗时: '+data.time_ms.toFixed(0)+'ms';
+  document.getElementById('detCount').textContent=data.detections.length?'检测到 '+data.detections.length+' 个目标':'未检测到目标（待复核）';
+
+  // severity badges
+  const badges=document.getElementById('severityBadges');
+  badges.innerHTML='';
+  data.detections.forEach(d=>{
+    const clsName=displayText(CLASS_CN[d.class]||d.class);
+    if(isNormalClass(d.class)){
+      const span=document.createElement('span');
+      span.className='inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full bg-green-50 text-green-600 border border-green-200';
+      span.innerHTML='<span class="w-1.5 h-1.5 rounded-full bg-green-500"></span>'+clsName;
+      badges.appendChild(span);
+    }else{
+      const conf=d.confidence||0;
+      const cls=conf>=0.9?'severity-high':conf>=0.7?'severity-mid':'severity-low';
+      const label='置信度 '+Math.round(conf*100)+'%';
+      const span=document.createElement('span');
+      span.className=`inline-flex items-center gap-1 text-xs font-medium px-2.5 py-1 rounded-full ${cls}`;
+      span.innerHTML=`<span class="w-1.5 h-1.5 rounded-full ${conf>=0.9?'bg-red-500':conf>=0.7?'bg-amber-500':'bg-green-500'}"></span>${clsName} · ${label}`;
+      badges.appendChild(span);
+    }
+  });
+
+  // thinking
+  document.getElementById('thinkText').textContent=data.thinking?((MODEL_PROFILES[CURRENT_MODEL]||MODEL_PROFILES['后端配置 LLM']).think+data.thinking):'(无思考过程)';
+
+  // advice blocks
+  const container=document.getElementById('adviceBlocks');
+  container.innerHTML='';
+  const blocks=parseAdvice(data.advice);
+  blocks.forEach((text,i)=>{
+    const isOpen=i<2;
+    const div=document.createElement('div');
+    div.className='border border-gray-100 rounded-xl overflow-hidden';
+    div.innerHTML=`
+      <div class="flex items-center gap-2 w-full px-4 py-2.5">
+        <button type="button" onclick="const box=this.parentElement.nextElementSibling;box.classList.toggle('open');this.querySelector('.acc-icon').classList.toggle('rotate-180')" class="flex items-center gap-2 flex-1 text-left hover:bg-gray-50 rounded-lg py-0.5 transition cursor-pointer">
+          <i data-lucide="${MODULE_ICONS[i]||'info'}" class="w-4 h-4 text-primary-500"></i>
+          <span class="font-bold text-sm text-gray-700 flex-1">${displayText(MODULE_NAMES[i]||'建议')}</span>
+          <i data-lucide="chevron-down" class="acc-icon w-4 h-4 text-gray-400 transition-transform ${isOpen?'rotate-180':''}"></i>
+        </button>
+        <button type="button" onclick="speakText(this.closest('.border').querySelector('.advice-text').textContent)" class="p-1 rounded-md hover:bg-blue-100 transition cursor-pointer" title="朗读此段">
+          <i data-lucide="volume-2" class="w-3.5 h-3.5 text-blue-500"></i>
+        </button>
+      </div>
+      <div class="accordion-content ${isOpen?'open':''}">
+        <p class="advice-text px-4 pb-3 text-sm text-gray-600 leading-relaxed">${displayText(text)}</p>
+      </div>`;
+    container.appendChild(div);
+  });
+  if(typeof lucide!=='undefined')lucide.createIcons();
+  document.getElementById('results').scrollIntoView({behavior:'smooth'});
+}
+
+function parseAdvice(text){
+  if(!text)return MODULE_NAMES.map(()=>'暂无数据');
+  // Clean markdown formatting - remove ** and # headers
+  let clean=text.replace(/\*\*/g,'').replace(/^#+\s*/gm,'').replace(/---+/g,'').trim();
+
+  // Strategy 1: Try to find module headers dynamically from active profile sections
+  const escapedSections=MODULE_NAMES.map(s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'));
+  const modulePattern=new RegExp('(\\d+[\\.\\、]?\\s*(?:'+escapedSections.join('|')+')[：:]*)','g');
+  const matches=[];
+  let match;
+  while((match=modulePattern.exec(clean))!==null){
+    matches.push({index:match.index,header:match[0]});
+  }
+
+  if(matches.length>=Math.min(5,MODULE_NAMES.length)){
+    const result=[];
+    for(let i=0;i<matches.length;i++){
+      const start=matches[i].index+matches[i].header.length;
+      const end=i<matches.length-1?matches[i+1].index:clean.length;
+      result.push(clean.substring(start,end).trim());
+    }
+    while(result.length<MODULE_NAMES.length) result.push('暂无数据');
+    return result.slice(0,MODULE_NAMES.length);
+  }
+
+  // Strategy 2: Split by active section names directly (without numbers)
+  const moduleNames=MODULE_NAMES.slice();
+  const indices=[];
+  moduleNames.forEach(name=>{
+    const idx=clean.indexOf(name);
+    if(idx!==-1)indices.push({index:idx,name:name});
+  });
+  indices.sort((a,b)=>a.index-b.index);
+
+  if(indices.length>=Math.min(5,MODULE_NAMES.length)){
+    const result=[];
+    for(let i=0;i<indices.length;i++){
+      const start=indices[i].index+indices[i].name.length;
+      // Skip colon and whitespace after module name
+      let cleanStart=start;
+      while(cleanStart<clean.length && /[\s：:]/.test(clean[cleanStart]))cleanStart++;
+      const end=i<indices.length-1?indices[i+1].index:clean.length;
+      result.push(clean.substring(cleanStart,end).trim());
+    }
+    while(result.length<MODULE_NAMES.length) result.push('暂无数据');
+    return result.slice(0,MODULE_NAMES.length);
+  }
+
+  // Strategy 3: Split by any number pattern
+  const parts=clean.split(/\n\s*\d+[\.\、]\s*/).filter(s=>s.trim().length>10);
+  if(parts.length>=5){
+    while(parts.length<7) parts.push('暂无数据');
+    return parts.slice(0,7);
+  }
+
+  // Strategy 4: Split by double newlines as last resort
+  const paragraphs=clean.split(/\n\s*\n/).filter(s=>s.trim().length>10);
+  if(paragraphs.length>=5){
+    while(paragraphs.length<7) paragraphs.push('暂无数据');
+    return paragraphs.slice(0,7);
+  }
+
+  // Fallback: return the whole text as first module
+  const result=[clean];
+  while(result.length<7) result.push('暂无数据');
+  return result;
+}
+
+// ===== ACCORDION TOGGLE =====
+function toggleThink(){
+  document.getElementById('thinkContent').classList.toggle('open');
+  document.getElementById('thinkArrow').classList.toggle('rotate-180');
+}
+function toggleHistory(){
+  const content=document.getElementById('historyContent');
+  content.classList.toggle('open');
+  document.getElementById('historyArrow').classList.toggle('rotate-180');
+  // Resize ECharts after accordion animation
+  if(content.classList.contains('open')){
+    setTimeout(()=>{
+      ecDoughnut&&ecDoughnut.resize();
+      ecLine&&ecLine.resize();
+      ecBar&&ecBar.resize();
+    },350);
+  }
+}
+
+// ===== HISTORY DATA (localStorage) =====
+let HISTORY_KEY='detectstack_llm_history';
+let DEMO_VER_KEY='detectstack_demo_ver';
+const DEMO_VER='v2';
+const EC_COLORS=['#10b981','#f59e0b','#6366f1','#ef4444','#06b6d4','#8b5cf6','#ec4899'];
+const DISEASE_COLOR_MAP={'健康':'#10b981','褐斑病':'#f59e0b','霜霉病':'#6366f1','黑腐病':'#ef4444','叶枯病':'#06b6d4'};
+let ecDoughnut=null,ecLine=null,ecBar=null,currentTrendDays=7;
+
+function buildDemoHistory(){
+  // 180 天分阶段单病高发示例数据（每个时期仅 1 种病害呈主导波峰，其余零星分布）
+  const now=new Date();
+  const records=[];
+  let seq=0;
+
+  function pushRec(daysAgo,name,confBase){
+    const d=new Date(now.getTime()-daysAgo*86400000);
+    const hh=String(8+((seq*3)%10)).padStart(2,'0');
+    const mm=String((seq*17)%60).padStart(2,'0');
+    const ts=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')+' '+hh+':'+mm;
+    const jitter=((seq%5)-2)*0.01;
+    const conf=Number(Math.min(0.97,Math.max(0.84,confBase+jitter)).toFixed(2));
+    const ms=86+(seq*5)%19;
+    records.push({time:ts,topDisease:name,detections:[{class:name,confidence:conf}],conf,isHealthy:name==='健康',time_ms:ms,isDemo:true});
+    seq++;
+  }
+
+  // 高斯钟形曲线辅助，让每段病害有自然爬坡-达峰-回落过程
+  function waveCount(daysAgo,center,sigma,peak){
+    const z=(daysAgo-center)/sigma;
+    return Math.round(peak*Math.exp(-0.5*z*z));
+  }
+
+  for(let daysAgo=179;daysAgo>=0;daysAgo--){
+    // 时期1（179~126天前）：霜霉病主导高发期
+    if(daysAgo>=126){
+      const n=waveCount(daysAgo,152,14,3);
+      for(let i=0;i<n;i++) pushRec(daysAgo,'霜霉病',0.91);
+      if(daysAgo%6===0) pushRec(daysAgo,'健康',0.93);
+      if(daysAgo===148||daysAgo===136) pushRec(daysAgo,'叶枯病',0.86);
+    }
+    // 时期2（125~76天前）：黑腐病主导高发期
+    else if(daysAgo>=76){
+      const n=waveCount(daysAgo,100,14,3);
+      for(let i=0;i<n;i++) pushRec(daysAgo,'黑腐病',0.90);
+      if(daysAgo%5===0) pushRec(daysAgo,'健康',0.92);
+      if(daysAgo===112||daysAgo===90) pushRec(daysAgo,'霜霉病',0.88);
+    }
+    // 时期3（75~28天前）：叶枯病主导高发期
+    else if(daysAgo>=28){
+      const n=waveCount(daysAgo,52,13,3);
+      for(let i=0;i<n;i++) pushRec(daysAgo,'叶枯病',0.89);
+      if(daysAgo%5===0) pushRec(daysAgo,'健康',0.93);
+      if(daysAgo===65||daysAgo===40) pushRec(daysAgo,'黑腐病',0.88);
+    }
+    // 时期4（最近28天，覆盖近30天/近4周/近7天）：褐斑病主导高发期
+    else {
+      // 近7天持续高发（每天2~4次），前面21天逐步上升
+      let n=daysAgo<=6 ? (daysAgo%2===0?3:2) : waveCount(daysAgo,4,10,3);
+      if(daysAgo===2||daysAgo===0) n=4;
+      for(let i=0;i<n;i++) pushRec(daysAgo,'褐斑病',0.94);
+      if(daysAgo%3===0) pushRec(daysAgo,'健康',0.92);
+      if(daysAgo===21||daysAgo===14) pushRec(daysAgo,'叶枯病',0.87);
+      if(daysAgo===18) pushRec(daysAgo,'黑腐病',0.88);
+      if(daysAgo===10) pushRec(daysAgo,'霜霉病',0.89);
+    }
+  }
+  return records.sort((a,b)=>(b.time||'').localeCompare(a.time||''));
+}
+
+function clearDemoData(){
+  localStorage.setItem(HISTORY_KEY,JSON.stringify(loadHistory().filter(row=>!row.isDemo)));
+  localStorage.setItem(DEMO_VER_KEY,DEMO_VER);
+  renderHistory();
+}
+
+function restoreDemoData(){
+  if(ACTIVE_PROFILE_ID!=='cucumber_disease')return;
+  const existing=loadHistory().filter(row=>!row.isDemo);
+  localStorage.setItem(HISTORY_KEY,JSON.stringify(existing.concat(buildDemoHistory()).slice(0,500)));
+  localStorage.setItem(DEMO_VER_KEY,DEMO_VER);
+  renderHistory();
+}
+
+function loadHistory(){
+  try{
+    const raw=localStorage.getItem(HISTORY_KEY);
+    const savedVer=localStorage.getItem(DEMO_VER_KEY);
+    if(raw===null){
+      if(ACTIVE_PROFILE_ID!=='cucumber_disease')return [];
+      const demo=buildDemoHistory();
+      localStorage.setItem(HISTORY_KEY,JSON.stringify(demo));
+      localStorage.setItem(DEMO_VER_KEY,DEMO_VER);
+      return demo;
+    }
+    let h=JSON.parse(raw||'[]');
+    // 若本地存的是旧版纯示例数据，自动升级到新版分阶段单病高发示例数据
+    if(savedVer!==DEMO_VER && h.length>0 && h.every(item=>item&&item.isDemo)){
+      const demo=buildDemoHistory();
+      localStorage.setItem(HISTORY_KEY,JSON.stringify(demo));
+      localStorage.setItem(DEMO_VER_KEY,DEMO_VER);
+      return demo;
+    }
+    let changed=false;
+    // Migrate old format
+    if(h.length>0&&h[0].disease&&!h[0].topDisease){
+      h=h.map(item=>({
+        time:item.time,
+        topDisease:item.disease,
+        detections:[{class:Object.keys(CLASS_CN).find(k=>CLASS_CN[k]===item.disease)||item.disease,confidence:item.conf}],
+        conf:item.conf,
+        isHealthy:item.disease==='健康'
+      }));
+      changed=true;
+    }
+    // Recover empty observations previously saved as healthy.
+    for(const item of h){
+      if(!item.isDemo && (item.topDisease==='未知' ||
+          (Array.isArray(item.detections) && item.detections.length===0))){
+        if(item.topDisease!=='未知'||item.isHealthy!==false)changed=true;
+        item.topDisease='未知';
+        item.isHealthy=false;
+      }
+    }
+    if(changed)localStorage.setItem(HISTORY_KEY,JSON.stringify(h));
+    return h;
+  }catch(e){return []}
+}
+
+function saveHistory(item){
+  const h=loadHistory();
+  h.unshift(item);
+  if(h.length>500)h.length=500;
+  localStorage.setItem(HISTORY_KEY,JSON.stringify(h));
+}
+
+function addToHistory(data,refresh=true){
+  const now=new Date();
+  const timeStr=now.getFullYear()+'-'+String(now.getMonth()+1).padStart(2,'0')+'-'+String(now.getDate()).padStart(2,'0')+' '+String(now.getHours()).padStart(2,'0')+':'+String(now.getMinutes()).padStart(2,'0');
+  const abnormal=data.detections.filter(d=>!isNormalClass(d.class));
+  const candidates=abnormal.length?abnormal:data.detections;
+  const topDet=candidates.reduce((a,b)=>!a||b.confidence>a.confidence?b:a,null);
+  const isHealthy=data.detections.length>0 && abnormal.length===0;
+  saveHistory({
+    time:timeStr,
+    topDisease:topDet?(CLASS_CN[topDet.class]||topDet.class):'未知',
+    detections:data.detections.map(d=>({class:CLASS_CN[d.class]||d.class,confidence:d.confidence})),
+    conf:topDet?.confidence??0,
+    isHealthy,
+    time_ms:data.time_ms||0
+  });
+  if(refresh)renderHistory();
+}
+
+// ===== DASHBOARD RENDER =====
+function computeDiseaseCounts(history){
+  const counts={};
+  history.forEach(h=>{
+    const name=h.topDisease||h.disease||'未知';
+    counts[name]=(counts[name]||0)+1;
+  });
+  return counts;
+}
+
+function renderStats(history){
+  const total=history.length;
+  document.getElementById('statTotal').textContent=total;
+
+  const observed=history.filter(h=>h.topDisease!=='未知'&&Number.isFinite(h.conf));
+  const avgConf=observed.length?observed.reduce((s,h)=>s+h.conf,0)/observed.length:0;
+  const accStr=observed.length?(avgConf*100).toFixed(1)+'%':'--';
+  document.getElementById('statAccuracy').textContent=accStr;
+  document.getElementById('heroAccuracy').textContent=accStr;
+
+  // Real speed: average inference time
+  const validMs=history.filter(h=>h.time_ms>0);
+  const avgMs=validMs.length>0?Math.round(validMs.reduce((s,h)=>s+h.time_ms,0)/validMs.length):0;
+  document.getElementById('heroSpeed').textContent=total>0?avgMs+'ms':'--';
+
+  // Risk alert: most frequent disease in last 7 days (excluding Healthy)
+  const now=new Date();
+  const sevenAgo=new Date(now-7*86400000);
+  const recent=history.filter(h=>{
+    const d=new Date(h.time.replace(' ','T'));
+    return d>=sevenAgo;
+  });
+  const diseaseFreq={};
+  recent.forEach(h=>{
+    const name=h.topDisease||h.disease;
+    if(name&&!h.isHealthy&&name!=='未知')diseaseFreq[name]=(diseaseFreq[name]||0)+1;
+  });
+  const riskEl=document.getElementById('riskText');
+  const entries=Object.entries(diseaseFreq).sort((a,b)=>b[1]-a[1]);
+  if(recent.length && recent.every(h=>h.topDisease==='未知')){
+    riskEl.textContent='待复核';
+  }else if(entries.length>0&&entries[0][1]>=2){
+    riskEl.textContent='近期'+entries[0][0]+'高发，请注意预防';
+  }else if(total>0){
+    riskEl.textContent='暂无预警';
+  }else{
+    riskEl.textContent='暂无预警';
+  }
+}
+
+function renderDoughnut(counts){
+  const el=document.getElementById('doughnutChart');
+  if(!ecDoughnut)ecDoughnut=echarts.init(el);
+  const entries=Object.entries(counts);
+  if(entries.length===0){
+    ecDoughnut.setOption({title:{text:'暂无数据',left:'center',top:'center',textStyle:{color:'#9ca3af',fontSize:14}},series:[]});
+    return;
+  }
+  const total=entries.reduce((s,[,v])=>s+v,0);
+  const topEntry=entries.sort((a,b)=>b[1]-a[1])[0];
+  ecDoughnut.setOption({
+    title:{text:'病害类型占比',left:'center',textStyle:{fontSize:14,fontWeight:'bold',color:'#1f2937'}},
+    tooltip:{trigger:'item',formatter:function(p){return displayText(p.name)+'<br/>次数: <b>'+p.value+'</b><br/>占比: <b>'+p.percent+'%</b>'}},
+    legend:{bottom:0,itemWidth:10,itemHeight:10,textStyle:{fontSize:12}},
+    graphic:[{
+      type:'group',left:'center',top:'38%',
+      children:[
+        {type:'text',style:{text:total+'',textAlign:'center',fill:'#1f2937',fontSize:28,fontWeight:'bold',fontFamily:'Inter, sans-serif'}},
+        {type:'text',style:{text:'总诊断',textAlign:'center',fill:'#9ca3af',fontSize:12,y:32},top:30},
+        {type:'text',style:{text:'主要: '+topEntry[0],textAlign:'center',fill:'#10b981',fontSize:11,y:52},top:52}
+      ]
+    }],
+    series:[{
+      type:'pie',radius:['42%','68%'],center:['50%','45%'],
+      avoidLabelOverlap:true,itemStyle:{borderRadius:6,borderColor:'#fff',borderWidth:2},
+      label:{show:true,formatter:'{d}%',fontSize:11,position:'outside',color:'#6b7280'},
+      labelLine:{show:true,length:8,length2:8,lineStyle:{color:'#d1d5db'}},
+      emphasis:{label:{show:true,fontSize:14,fontWeight:'bold'},itemStyle:{shadowBlur:10,shadowColor:'rgba(0,0,0,0.15)'}},
+      data:entries.map(([name,value],i)=>({name,value,itemStyle:{color:DISEASE_COLOR_MAP[name]||EC_COLORS[i%EC_COLORS.length]}}))
+    }]
+  });
+}
+
+function renderLineChart(history,days){
+  const el=document.getElementById('lineChart');
+  if(!ecLine)ecLine=echarts.init(el);
+
+  if(history.length===0){
+    ecLine.setOption({title:{text:'暂无数据',left:'center',top:'center',textStyle:{color:'#9ca3af',fontSize:14}},series:[]},true);
+    return;
+  }
+
+  // 自适应时间分桶，避免 90/180 天出现锯齿毛刺和横轴标签重叠
+  const bucketSize=days<=14?1:(days<=30?3:(days<=90?7:12));
+  const now=new Date();
+  const todayMid=new Date(now.getFullYear(),now.getMonth(),now.getDate()).getTime();
+  const buckets=[];
+  for(let endAgo=0;endAgo<days;endAgo+=bucketSize){
+    const startAgo=Math.min(days-1,endAgo+bucketSize-1);
+    const dEnd=new Date(todayMid-endAgo*86400000);
+    const dStart=new Date(todayMid-startAgo*86400000);
+    const fmt=d=>String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+    const label=bucketSize===1?fmt(dEnd):(fmt(dStart)+'~'+fmt(dEnd));
+    buckets.push({
+      label:bucketSize===1?fmt(dEnd):fmt(dEnd),
+      fullLabel:label,
+      startMs:dStart.getTime(),
+      endMs:dEnd.getTime()+86400000
+    });
+  }
+  buckets.reverse();
+
+  // 固定显示顺序与颜色，让同一病害在各图表颜色完全一致
+  const order=['褐斑病','霜霉病','黑腐病','叶枯病'];
+  const diseaseTypes=new Set();
+  history.forEach(h=>{
+    const name=h.topDisease||h.disease;
+    if(name&&!h.isHealthy&&name!=='未知')diseaseTypes.add(name);
+  });
+  const typeList=order.filter(t=>diseaseTypes.has(t)).concat(Array.from(diseaseTypes).filter(t=>!order.includes(t)));
+
+  const bucketDisease={};
+  typeList.forEach(t=>{bucketDisease[t]=new Array(buckets.length).fill(0);});
+  const bucketTotal=new Array(buckets.length).fill(0);
+  const bucketHealthy=new Array(buckets.length).fill(0);
+  const bucketConf=buckets.map(()=>[]);
+
+  history.forEach(h=>{
+    const t=new Date((h.time||'').replace(' ','T')).getTime();
+    if(isNaN(t))return;
+    for(let bi=0;bi<buckets.length;bi++){
+      const b=buckets[bi];
+      if(t>=b.startMs&&t<b.endMs){
+        const name=h.topDisease||h.disease;
+        if(!name||name==='未知')break;
+        bucketTotal[bi]++;
+        if(h.isHealthy||name==='健康') bucketHealthy[bi]++;
+        else if(name&&bucketDisease[name]) bucketDisease[name][bi]++;
+        if(h.conf) bucketConf[bi].push(h.conf);
+        break;
+      }
+    }
+  });
+
+  const healthyRate=buckets.map((_,i)=>bucketTotal[i]>0?Math.round(bucketHealthy[i]/bucketTotal[i]*100):null);
+  const avgConf=buckets.map((_,i)=>bucketConf[i].length>0?Math.round(bucketConf[i].reduce((a,b)=>a+b,0)/bucketConf[i].length*100):null);
+  const xData=buckets.map(b=>b.label);
+
+  const series=typeList.map((name,i)=>{
+    const col=DISEASE_COLOR_MAP[name]||EC_COLORS[i%EC_COLORS.length];
+    return {
+      name,type:'line',smooth:0.42,showSymbol:buckets.length<=15,symbol:'circle',symbolSize:6,
+      data:bucketDisease[name],
+      lineStyle:{color:col,width:2.8},
+      itemStyle:{color:col},
+      areaStyle:{color:new echarts.graphic.LinearGradient(0,0,0,1,[{offset:0,color:col+'2E'},{offset:1,color:col+'04'}])}
+    };
+  });
+
+  series.push({
+    name:'健康率',type:'line',smooth:0.4,connectNulls:true,yAxisIndex:1,showSymbol:false,
+    data:healthyRate,
+    lineStyle:{color:'#10b981',width:1.8,type:'dashed'},
+    itemStyle:{color:'#10b981'}
+  });
+
+  series.push({
+    name:'平均置信度',type:'line',smooth:0.4,connectNulls:true,yAxisIndex:1,showSymbol:false,
+    data:avgConf,
+    lineStyle:{color:'#94a3b8',width:1.5,type:'dotted'},
+    itemStyle:{color:'#94a3b8'}
+  });
+
+  const allSeriesNames=[...typeList,'健康率','平均置信度'];
+
+  ecLine.setOption({
+    tooltip:{trigger:'axis',backgroundColor:'rgba(255,255,255,0.96)',borderColor:'#e5e7eb',textStyle:{color:'#1f2937',fontSize:12},
+      formatter:function(params){
+        const idx=params[0].dataIndex;
+        const header=buckets[idx]?buckets[idx].fullLabel:params[0].axisValue;
+        let tip='<b>'+displayText(header)+'</b><br/>';
+        params.forEach(p=>{
+          if(p.value!==null&&p.value!==undefined){
+            const unit=p.seriesName==='健康率'||p.seriesName==='平均置信度'?'%':'次';
+            tip+=p.marker+' '+displayText(p.seriesName)+': <b>'+p.value+unit+'</b><br/>';
+          }
+        });
+        return tip;
+      }
+    },
+    legend:{data:allSeriesNames,bottom:0,textStyle:{fontSize:11,color:'#4b5563'},itemWidth:14,itemHeight:8,itemGap:12},
+    grid:{left:36,right:44,top:26,bottom:62},
+    xAxis:{type:'category',boundaryGap:false,data:xData,axisLabel:{fontSize:10,color:'#6b7280',rotate:days>30?30:0,interval:buckets.length>10?1:0},axisLine:{lineStyle:{color:'#e5e7eb'}}},
+    yAxis:[
+      {type:'value',minInterval:1,name:'次数',nameTextStyle:{fontSize:10,color:'#6b7280'},axisLabel:{fontSize:10,color:'#6b7280'},splitLine:{lineStyle:{color:'#f3f4f6'}}},
+      {type:'value',min:0,max:100,name:'%',nameTextStyle:{fontSize:10,color:'#6b7280'},axisLabel:{fontSize:10,color:'#6b7280',formatter:'{value}%'},splitLine:{show:false}}
+    ],
+    series
+  },true);
+}
+
+function renderBarChart(history){
+  const el=document.getElementById('barChart');
+  if(!ecBar)ecBar=echarts.init(el);
+
+  if(history.length===0){
+    ecBar.setOption({title:{text:'暂无数据',left:'center',top:'center',textStyle:{color:'#9ca3af',fontSize:14}},series:[]});
+    return;
+  }
+
+  // Collect all disease types (excluding 健康)
+  const allDiseases=new Set();
+  history.forEach(h=>{
+    const name=h.topDisease||h.disease;
+    if(name&&!h.isHealthy&&name!=='未知')allDiseases.add(name);
+  });
+  const order=['褐斑病','霜霉病','黑腐病','叶枯病'];
+  const diseaseList=order.filter(t=>allDiseases.has(t)).concat(Array.from(allDiseases).filter(t=>!order.includes(t)));
+
+  // Group by week (last 4 weeks)
+  const now=new Date();
+  const weekLabels=[];
+  const weekData={}; // weekData[diseaseName]=[]
+  diseaseList.forEach(d=>{weekData[d]=[]});
+
+  for(let w=3;w>=0;w--){
+    const weekStart=new Date(now-(w*7+now.getDay())*86400000);
+    const weekEnd=new Date(weekStart.getTime()+7*86400000);
+    const label=(weekStart.getMonth()+1)+'/'+weekStart.getDate()+'~'+(weekEnd.getMonth()+1)+'/'+weekEnd.getDate();
+    weekLabels.push(label);
+
+    const weekCounts={};
+    diseaseList.forEach(d=>{weekCounts[d]=0});
+    history.forEach(h=>{
+      const d=new Date(h.time.replace(' ','T'));
+      if(d>=weekStart&&d<weekEnd){
+        const name=h.topDisease||h.disease;
+        if(name in weekCounts)weekCounts[name]++;
+      }
+    });
+    diseaseList.forEach(d=>{weekData[d].push(weekCounts[d])});
+  }
+
+  const series=diseaseList.map((name,i)=>({
+    name:name,type:'bar',stack:'total',barWidth:'50%',
+    data:weekData[name],
+    itemStyle:{color:DISEASE_COLOR_MAP[name]||EC_COLORS[i%EC_COLORS.length],borderRadius:i===diseaseList.length-1?[6,6,0,0]:[0,0,0,0]},
+    label:{show:diseaseList.length<=4,position:'inside',fontSize:10,formatter:p=>p.value>0?p.value:''}
+  }));
+
+  // Calculate weekly totals for average line
+  const weeklyTotals=weekLabels.map((_,wi)=>diseaseList.reduce((s,d)=>s+weekData[d][wi],0));
+  const weekAvg=weeklyTotals.reduce((a,b)=>a+b,0)/weeklyTotals.length;
+
+  ecBar.setOption({
+    title:{text:'近4周病害数量对比（按类型）',left:'center',textStyle:{fontSize:14,fontWeight:'bold',color:'#1f2937'}},
+    tooltip:{trigger:'axis',axisPointer:{type:'shadow'},
+      formatter:function(params){
+        let tip='<b>'+displayText(params[0].axisValue)+'</b><br/>';
+        let total=0;
+        params.forEach(p=>{tip+=p.marker+' '+displayText(p.seriesName)+': <b>'+p.value+'</b> 次<br/>';total+=p.value;});
+        tip+='<br/>合计: <b>'+total+'</b> 次';
+        return tip;
+      }
+    },
+    legend:{data:diseaseList,bottom:0,textStyle:{fontSize:11,color:'#4b5563'},itemWidth:14,itemHeight:8,itemGap:16},
+    grid:{left:50,right:24,top:44,bottom:56},
+    xAxis:{type:'category',data:weekLabels,axisLabel:{fontSize:10}},
+    yAxis:{type:'value',minInterval:1},
+    series:[...series,{
+      name:'周均值',type:'line',symbol:'none',lineStyle:{color:'#ef4444',type:'dashed',width:1.5},
+      data:weeklyTotals.map(()=>null),
+      markLine:{data:[{yAxis:Math.round(weekAvg),label:{formatter:'均值: '+Math.round(weekAvg),fontSize:10,color:'#ef4444'},lineStyle:{color:'#ef4444',type:'dashed',width:1.5}}],symbol:'none'}
+    }]
+  });
+}
+
+function switchTrendRange(days){
+  currentTrendDays=days;
+  document.getElementById('trend7').classList.toggle('active',days===7);
+  document.getElementById('trend30').classList.toggle('active',days===30);
+  document.getElementById('trend90').classList.toggle('active',days===90);
+  document.getElementById('trend180').classList.toggle('active',days===180);
+  if(typeof echarts!=='undefined')renderLineChart(loadHistory(),days);
+}
+
+function renderHistory(){
+  const history=loadHistory();
+  const hasDemo=history.some(item=>item&&item.isDemo);
+  const badge=document.getElementById('demoDataBadge');
+  const banner=document.getElementById('demoDataBanner');
+  const restore=document.getElementById('emptyDataRestore');
+  if(badge) badge.classList.toggle('hidden',!hasDemo);
+  if(banner) banner.classList.toggle('hidden',!hasDemo);
+  if(restore) restore.classList.toggle('hidden',history.length>0||ACTIVE_PROFILE_ID!=='cucumber_disease');
+
+  // Timeline
+  const tl=document.getElementById('timeline');
+  tl.innerHTML='';
+  if(history.length===0){
+    tl.innerHTML='<p class="text-sm text-gray-400">暂无诊断记录</p>';
+  }else{
+    history.slice(0,15).forEach(h=>{
+      const name=h.topDisease||h.disease||'未知';
+      const conf=h.conf||0;
+      const d=document.createElement('div');
+      d.className='relative';
+      const tag=h.isDemo?' <span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-700 ml-1">示例</span>':'';
+      d.innerHTML=`<div class="absolute -left-[21px] top-1 w-3 h-3 rounded-full bg-primary-500 border-2 border-white"></div>
+        <p class="text-xs text-gray-400">${displayText(h.time)}${tag}</p>
+        <p class="text-sm font-bold text-gray-700">${displayText(name)} <span class="text-primary-500 font-normal">${name==='未知'?'待复核':(conf*100).toFixed(0)+'%'}</span></p>`;
+      tl.appendChild(d);
+    });
+  }
+
+  const counts=computeDiseaseCounts(history);
+  renderStats(history);
+  if(typeof echarts!=='undefined'){
+    renderDoughnut(counts);
+    renderLineChart(history,currentTrendDays);
+    renderBarChart(history);
+  }
+  lucide.createIcons();
+}
+
+// Responsive resize
+window.addEventListener('resize',()=>{
+  ecDoughnut&&ecDoughnut.resize();
+  ecLine&&ecLine.resize();
+  ecBar&&ecBar.resize();
+});
+
+// open history by default, then render (ECharts needs visible container)
+document.getElementById('historyContent').classList.add('open');
+// Render after the active profile and its history key have been selected.
+
+// ===== VOICE TTS (Edge TTS) =====
+let currentAudio=null;
+let isSpeaking=false;
+
+async function speakText(text){
+  if(!text)return;
+  stopSpeech();
+
+  try{
+    const form=new FormData();
+    form.append('text',text);
+    form.append('voice','zh-CN-XiaoxiaoNeural');
+
+    const res=await fetch('/api/tts',{method:'POST',body:form});
+    if(!res.ok)throw new Error('TTS 请求失败');
+
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob);
+    currentAudio=new Audio(url);
+    currentAudio.onplay=()=>{isSpeaking=true;updateSpeakUI()};
+    currentAudio.onended=()=>{isSpeaking=false;updateSpeakUI();URL.revokeObjectURL(url)};
+    currentAudio.onerror=()=>{isSpeaking=false;updateSpeakUI();URL.revokeObjectURL(url)};
+    await currentAudio.play();
+  }catch(err){
+    console.error('TTS error:',err);
+    // Fallback to browser TTS
+    const synth=window.speechSynthesis;
+    if(synth){
+      const utter=new SpeechSynthesisUtterance(text);
+      utter.lang='zh-CN';
+      utter.rate=0.95;
+      synth.speak(utter);
+    }
+  }
+}
+
+function speakAll(){
+  if(!lastDiagData)return;
+  const blocks=parseAdvice(lastDiagData.advice);
+  const fullText=blocks.map((t,i)=>(MODULE_NAMES[i]||'')+'：'+t).join('\n');
+  speakText(fullText);
+}
+
+function stopSpeech(){
+  if(currentAudio){
+    currentAudio.pause();
+    currentAudio.currentTime=0;
+    currentAudio=null;
+  }
+  window.speechSynthesis?.cancel();
+  isSpeaking=false;
+  updateSpeakUI();
+}
+
+function updateSpeakUI(){
+  const speakBtn=document.getElementById('speakAllBtn');
+  const stopBtn=document.getElementById('stopBtn');
+  if(isSpeaking){
+    speakBtn.classList.add('hidden');
+    stopBtn.classList.remove('hidden');
+    stopBtn.classList.add('flex');
+  }else{
+    speakBtn.classList.remove('hidden');
+    stopBtn.classList.add('hidden');
+    stopBtn.classList.remove('flex');
+  }
+}
+
+// ===== PDF EXPORT =====
+async function exportPDF(){
+  if(!lastDiagData){alert('请先进行诊断');return}
+  const btn=document.getElementById('exportBtn');
+  const origHTML=btn.innerHTML;
+  btn.innerHTML='<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> 生成中...';
+  btn.disabled=true;
+  lucide.createIcons();
+  try{
+    // Capture ECharts canvases
+    const chartImages={};
+    if(ecDoughnut&&!ecDoughnut.isDisposed())chartImages.doughnut=ecDoughnut.getDataURL({type:'png',pixelRatio:2,backgroundColor:'#fff'});
+    if(ecLine&&!ecLine.isDisposed())chartImages.line=ecLine.getDataURL({type:'png',pixelRatio:2,backgroundColor:'#fff'});
+    if(ecBar&&!ecBar.isDisposed())chartImages.bar=ecBar.getDataURL({type:'png',pixelRatio:2,backgroundColor:'#fff'});
+    // Strip data:image/png;base64, prefix
+    for(const k in chartImages){
+      const idx=chartImages[k].indexOf(',');
+      if(idx>-1)chartImages[k]=chartImages[k].substring(idx+1);
+    }
+    // Collect weather
+    const weather={
+      location:document.getElementById('weatherLocation').textContent,
+      temp:document.getElementById('weatherTemp').textContent,
+      humid:document.getElementById('weatherHumid').textContent,
+      light:document.getElementById('weatherLight').textContent,
+      wind:document.getElementById('weatherWind').textContent
+    };
+    // Collect history stats for chart analysis
+    const hist=loadHistory();
+    const diseaseCounts={};
+    hist.forEach(h=>{const n=h.topDisease||h.disease||'未知';diseaseCounts[n]=(diseaseCounts[n]||0)+1;});
+    const total=hist.length;
+    const healthyCount=hist.filter(h=>h.isHealthy).length;
+    const evaluated=hist.filter(h=>h.topDisease!=='未知').length;
+    const healthRate=evaluated?((healthyCount/evaluated)*100).toFixed(1):'--';
+    // 7-day trend
+    const now=new Date(),sevenAgo=new Date(now-7*86400000);
+    const recent7=hist.filter(h=>{const d=new Date((h.time||'').replace(' ','T'));return d>=sevenAgo;});
+    const dailyCounts={};
+    recent7.forEach(h=>{const day=(h.time||'').slice(0,10);dailyCounts[day]=(dailyCounts[day]||0)+1;});
+    const trendDays=Object.keys(dailyCounts).sort();
+    const trendData=trendDays.map(d=>({date:d,count:dailyCounts[d]}));
+    // Risk disease
+    const recentDiseaseFreq={};
+    recent7.forEach(h=>{const n=h.topDisease||h.disease;if(n&&!h.isHealthy&&n!=='未知')recentDiseaseFreq[n]=(recentDiseaseFreq[n]||0)+1;});
+    const riskEntry=Object.entries(recentDiseaseFreq).sort((a,b)=>b[1]-a[1])[0];
+    const history_stats={total,healthRate,diseaseCounts,recentTrend:trendData,riskDisease:riskEntry?riskEntry[0]:null,riskCount:riskEntry?riskEntry[1]:0};
+
+    const payload={...lastDiagData,...(ACTIVE_PROFILE_ID==='cucumber_disease'?{weather}:{}),chart_images:chartImages,history_stats};
+    const res=await fetch('/api/export-pdf',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(payload)
+    });
+    if(!res.ok)throw new Error('PDF 生成失败');
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='DetectStack-LLM_Report.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('PDF 报告已下载','success');
+  }catch(err){
+    showToast('导出失败: '+err.message,'error');
+  }finally{
+    btn.innerHTML=origHTML;
+    btn.disabled=false;
+    lucide.createIcons();
+  }
+}
+
+async function exportBatchPDF(){
+  const successful=allResults.filter(row=>row&&!row.error);
+  if(!successful.length){showToast('没有成功结果可导出','info');return}
+  const btn=document.getElementById('batchExportBtn');
+  const origHTML=btn.innerHTML;
+  btn.innerHTML='<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> 生成中...';
+  btn.disabled=true;
+  lucide.createIcons();
+  try{
+    const res=await fetch('/api/batch-export-pdf',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({results:successful})
+    });
+    if(!res.ok)throw new Error('PDF 生成失败');
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='DetectStack-LLM_Batch_Report.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('批量PDF报告已下载','success');
+  }catch(err){
+    showToast('导出失败: '+err.message,'error');
+  }finally{
+    btn.innerHTML=origHTML;
+    btn.disabled=false;
+    lucide.createIcons();
+  }
+}
+
+// ===== VIDEO DETECTION =====
+let videoAbortCtrl=null;
+let videoData={filename:'',duration:0,total_frames:0,stats:{},keyframes:{},thinking:'',advice:'',video_analysis:''};
+
+document.getElementById('videoInput').addEventListener('change',function(e){
+  const file=e.target.files[0];
+  if(!file)return;
+  startVideoDetect(file);
+  this.value='';
+});
+
+async function startVideoDetect(file){
+  if(videoAbortCtrl)videoAbortCtrl.abort();
+  const section=document.getElementById('videoSection');
+  section.classList.remove('hidden');
+  section.scrollIntoView({behavior:'smooth'});
+  document.getElementById('videoTitle').textContent='视频检测 - '+file.name;
+  document.getElementById('videoStatus').textContent='准备中...';
+  document.getElementById('videoStopBtn').classList.remove('hidden');
+  document.getElementById('videoStopBtn').style.display='inline-flex';
+  document.getElementById('videoExportBtn').classList.add('hidden');
+  document.getElementById('videoExportBtn').style.display='none';
+  document.getElementById('videoAIDiagnosis').classList.add('hidden');
+  ['videoAnalysisSection','videoThinking'].forEach(id=>document.getElementById(id).classList.add('hidden'));
+  ['videoAnalysisText','videoThinkingText','videoAdviceText','videoFps','videoResolution','videoDuration','videoInferTime'].forEach(id=>document.getElementById(id).textContent='');
+  document.getElementById('videoFrame').removeAttribute('src');
+  document.getElementById('videoTimestamp').textContent='00:00';
+  document.getElementById('videoDetections').innerHTML='<p class="text-gray-400 text-xs">检测中...</p>';
+  document.getElementById('videoStats').innerHTML='<p class="text-gray-400 text-xs">统计中...</p>';
+  document.getElementById('videoProgressBar').style.width='0%';
+
+  videoData={filename:file.name,duration:0,total_frames:0,stats:{},keyframes:{},thinking:'',advice:''};
+
+  const conf=document.getElementById('confSlider').value;
+  const formData=new FormData();
+  formData.append('video',file);
+  formData.append('conf',conf);
+  formData.append('interval','3');
+
+  const ctrl=new AbortController();
+  videoAbortCtrl=ctrl;
+  try{
+    const response=await fetch('/api/video-detect',{method:'POST',body:formData,signal:ctrl.signal});
+    if(!response.ok||!response.body)throw new Error('HTTP '+response.status);
+    const reader=response.body.getReader(),decoder=new TextDecoder();
+    let buffer='',terminal=false;
+    while(true){
+      const {done,value}=await reader.read();
+      if(videoAbortCtrl!==ctrl)return;
+      if(done)break;
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split('\n');buffer=lines.pop()||'';
+      for(const line of lines){
+        if(!line.startsWith('data: '))continue;
+        const data=JSON.parse(line.slice(6));
+        handleVideoEvent(data);
+        if(data.type==='done'||data.type==='error')terminal=true;
+      }
+    }
+    if(!terminal)throw new Error('视频检测连接提前结束');
+  }catch(err){
+    if(videoAbortCtrl===ctrl && err.name!=='AbortError'){
+      document.getElementById('videoStatus').textContent='错误: '+err.message;
+      showToast('视频检测失败: '+err.message,'error');
+    }
+  }finally{
+    if(videoAbortCtrl===ctrl){
+      videoAbortCtrl=null;
+      document.getElementById('videoStopBtn').style.display='none';
+      document.getElementById('videoStopBtn').classList.add('hidden');
+    }
+  }
+}
+
+function handleVideoEvent(data){
+  if(data.type==='info'){
+    videoData.duration=data.duration;
+    videoData.total_frames=data.total_frames;
+    document.getElementById('videoFps').textContent='FPS: '+data.fps;
+    document.getElementById('videoResolution').textContent=data.width+'x'+data.height;
+    document.getElementById('videoDuration').textContent=data.duration+'s';
+    document.getElementById('videoStatus').textContent='检测中...';
+  }else if(data.type==='frame'){
+    document.getElementById('videoFrame').src='data:image/jpeg;base64,'+data.image;
+    document.getElementById('videoProgressBar').style.width=data.progress+'%';
+    const ts=data.timestamp;
+    const totalSec=Math.floor(ts);
+    const m=Math.floor(totalSec/60).toString().padStart(2,'0');
+    const s=(totalSec%60).toString().padStart(2,'0');
+    document.getElementById('videoTimestamp').textContent=m+':'+s;
+    document.getElementById('videoInferTime').textContent=data.time_ms+'ms';
+    document.getElementById('videoStatus').textContent='检测中 '+data.progress+'%';
+    videoData.stats=data.stats;
+
+    // Current detections
+    const detEl=document.getElementById('videoDetections');
+    if(data.detections.length===0){
+      detEl.innerHTML='<p class="text-gray-400 text-xs">未检测到目标（待复核）</p>';
+    }else{
+      const classColors={'Black_rot':'red','Downey_mildew':'purple','Esca':'amber','Leaf_blight':'orange','Healthy':'green'};
+      detEl.innerHTML=data.detections.map(d=>{
+        const c=classColors[d.class]||'gray';
+        return `<div class="flex items-center justify-between"><div class="flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-${c}-500"></span><span>${displayText(CLASS_CN[d.class]||d.class)}</span></div><span class="text-xs text-${c}-600 font-bold">${(d.confidence*100).toFixed(1)}%</span></div>`;
+      }).join('');
+    }
+
+    // Stats
+    const statsEl=document.getElementById('videoStats');
+    if(data.stats){
+      const total=Object.values(data.stats).reduce((a,b)=>a+b,0);
+      statsEl.innerHTML=Object.entries(data.stats).map(([k,v])=>{
+        const pct=((v/total)*100).toFixed(1);
+        return `<div class="flex items-center justify-between"><span>${displayText(CLASS_CN[k]||k)}</span><span class="font-bold">${v} 次 (${pct}%)</span></div>`;
+      }).join('');
+    }
+  }else if(data.type==='ai_diagnosis'){
+    // Show video analysis
+    videoData.video_analysis=data.video_analysis||'';
+    if(data.video_analysis){
+      document.getElementById('videoAnalysisSection').classList.remove('hidden');
+      document.getElementById('videoAnalysisText').textContent=data.video_analysis;
+    }
+
+    // Show AI diagnosis
+    videoData.thinking=data.thinking||'';
+    videoData.advice=data.advice||'';
+    videoData.keyframes=data.keyframes||{};
+
+    const diagSection=document.getElementById('videoAIDiagnosis');
+    diagSection.classList.remove('hidden');
+
+    if(data.thinking){
+      document.getElementById('videoThinking').classList.remove('hidden');
+      document.getElementById('videoThinkingText').textContent=(MODEL_PROFILES[CURRENT_MODEL]||MODEL_PROFILES['后端配置 LLM']).think+data.thinking;
+    }
+
+    if(data.advice){
+      document.getElementById('videoAdviceText').textContent=data.advice;
+    }
+  }else if(data.type==='warning'){
+    if(data.code==='VIDEO_ADVICE_UNAVAILABLE'){
+      videoData.analysis_status='unavailable';
+      document.getElementById('videoStatus').textContent='检测已完成，AI 分析暂不可用';
+    }
+  }else if(data.type==='done'){
+    videoData.analysis_status=data.analysis_status||videoData.analysis_status||'complete';
+    videoData.stats=data.stats||videoData.stats;
+    videoData.video_analysis=data.video_analysis||videoData.video_analysis;
+    // Show video analysis if not already shown
+    if(videoData.video_analysis && document.getElementById('videoAnalysisSection').classList.contains('hidden')){
+      document.getElementById('videoAnalysisSection').classList.remove('hidden');
+      document.getElementById('videoAnalysisText').textContent=videoData.video_analysis;
+    }
+    const partial=videoData.analysis_status==='unavailable';
+    document.getElementById('videoStatus').textContent=partial?'检测完成，AI 分析暂不可用':'完成';
+    document.getElementById('videoStopBtn').classList.add('hidden');
+    document.getElementById('videoStopBtn').style.display='none';
+    document.getElementById('videoProgressBar').style.width='100%';
+    // Show export button
+    document.getElementById('videoExportBtn').classList.remove('hidden');
+    document.getElementById('videoExportBtn').style.display='inline-flex';
+    lucide.createIcons();
+    showToast('视频检测完成，共处理 '+data.total_processed+' 帧'+(partial?'；AI 分析暂不可用':''),partial?'info':'success');
+  }else if(data.type==='error'){
+    document.getElementById('videoStatus').textContent='错误';
+    showToast('视频检测失败: '+data.content,'error');
+  }
+}
+
+function stopVideoDetect(){
+  if(videoAbortCtrl){
+    videoAbortCtrl.abort();
+    videoAbortCtrl=null;
+  }
+  document.getElementById('videoStatus').textContent='已停止';
+  document.getElementById('videoStopBtn').classList.add('hidden');
+  document.getElementById('videoStopBtn').style.display='none';
+}
+
+async function exportVideoPDF(){
+  const btn=document.getElementById('videoExportBtn');
+  const origHTML=btn.innerHTML;
+  btn.innerHTML='<i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i> 生成中...';
+  btn.disabled=true;
+  lucide.createIcons();
+
+  try{
+    const res=await fetch('/api/video-export-pdf',{
+      method:'POST',
+      headers:{'Content-Type':'application/json'},
+      body:JSON.stringify(videoData)
+    });
+    if(!res.ok)throw new Error('导出失败');
+    const blob=await res.blob();
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a');
+    a.href=url;
+    a.download='DetectStack-LLM_Video_Report.pdf';
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    showToast('视频PDF报告已下载','success');
+  }catch(err){
+    showToast('导出失败: '+err.message,'error');
+  }finally{
+    btn.innerHTML=origHTML;
+    btn.disabled=false;
+    lucide.createIcons();
+  }
+}
+
+// ===== CAMERA =====
+let cameraStream=null;
+let cameraSession=0;
+let cameraFacingMode='environment';
+let cameraRealtimeTimer=null;
+let cameraDetecting=false;
+let cameraLastDetections=[];
+const CAMERA_DET_COLORS={'Black_rot':'#ef4444','Downey_mildew':'#3b82f6','Esca':'#f97316','Leaf_blight':'#22c55e','Healthy':'#10b981'};
+
+async function openCamera(){
+  cameraDetecting=false;
+  cameraLastDetections=[];
+  if(cameraRealtimeTimer){clearInterval(cameraRealtimeTimer);cameraRealtimeTimer=null;}
+  document.getElementById('cameraModal').classList.add('show');
+  document.getElementById('cameraCaptured').style.display='none';
+  document.getElementById('cameraWrap').style.display='block';
+  document.getElementById('cameraCaptureBtn').disabled=true;
+  document.getElementById('cameraCaptureBtn').classList.remove('hidden');
+  document.getElementById('cameraCaptureBtn').classList.add('flex');
+  document.getElementById('cameraRetryBtn').classList.add('hidden');
+  document.getElementById('cameraRetryBtn').classList.remove('flex');
+  document.getElementById('cameraFlipBtn').classList.remove('hidden');
+  document.getElementById('cameraFlipBtn').classList.add('flex');
+  document.getElementById('cameraDot').className='dot';
+  document.getElementById('cameraStatusText').textContent='启动中...';
+  document.getElementById('cameraDetInfo').innerHTML='';
+  clearCameraCanvas();
+  await startCameraStream();
+  lucide.createIcons();
+}
+
+async function startCameraStream(){
+  const session=++cameraSession;
+  let acquired=null;
+  try{
+    if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
+    const constraints={video:{facingMode:cameraFacingMode,width:{ideal:1280},height:{ideal:960}},audio:false};
+    acquired=await navigator.mediaDevices.getUserMedia(constraints);
+    if(session!==cameraSession){acquired.getTracks().forEach(t=>t.stop());return;}
+    cameraStream=acquired;
+    const video=document.getElementById('cameraVideo');
+    video.srcObject=cameraStream;
+    await video.play();
+    if(session!==cameraSession)return;
+    document.getElementById('cameraDot').className='dot live';
+    document.getElementById('cameraStatusText').textContent='实时检测中';
+    document.getElementById('cameraCaptureBtn').disabled=false;
+    document.getElementById('cameraOverlayBorder').style.borderColor='rgba(239,68,68,.5)';
+    // Auto-start detection loop
+    cameraDetecting=true;
+    cameraRealtimeTimer=setInterval(realtimeDetectLoop,600);
+  }catch(err){
+    if(acquired)acquired.getTracks().forEach(t=>t.stop());
+    if(session!==cameraSession)return;
+    cameraStream=null;
+    console.error('Camera error:',err);
+    document.getElementById('cameraStatusText').textContent='无法访问';
+    showToast('无法打开摄像头: '+err.message,'error');
+  }
+}
+
+async function flipCamera(){
+  cameraDetecting=false;
+  if(cameraRealtimeTimer){clearInterval(cameraRealtimeTimer);cameraRealtimeTimer=null;}
+  cameraFacingMode=cameraFacingMode==='environment'?'user':'environment';
+  document.getElementById('cameraDot').className='dot';
+  document.getElementById('cameraStatusText').textContent='切换中...';
+  document.getElementById('cameraCaptureBtn').disabled=true;
+  clearCameraCanvas();
+  await startCameraStream();
+}
+
+function retryCamera(){
+  cameraDetecting=false;
+  cameraLastDetections=[];
+  if(cameraRealtimeTimer){clearInterval(cameraRealtimeTimer);cameraRealtimeTimer=null;}
+  document.getElementById('cameraCaptured').style.display='none';
+  document.getElementById('cameraWrap').style.display='block';
+  document.getElementById('cameraCaptureBtn').disabled=false;
+  document.getElementById('cameraCaptureBtn').classList.remove('hidden');
+  document.getElementById('cameraCaptureBtn').classList.add('flex');
+  document.getElementById('cameraRetryBtn').classList.add('hidden');
+  document.getElementById('cameraRetryBtn').classList.remove('flex');
+  document.getElementById('cameraFlipBtn').classList.remove('hidden');
+  document.getElementById('cameraFlipBtn').classList.add('flex');
+  document.getElementById('cameraDetInfo').innerHTML='';
+  clearCameraCanvas();
+  if(!cameraStream){
+    startCameraStream();
+  }else{
+    cameraDetecting=true;
+    document.getElementById('cameraStatusText').textContent='实时检测中';
+    document.getElementById('cameraOverlayBorder').style.borderColor='rgba(239,68,68,.5)';
+    cameraRealtimeTimer=setInterval(realtimeDetectLoop,600);
+  }
+}
+
+function clearCameraCanvas(){
+  const img=document.getElementById('cameraDetImg');
+  if(img){img.src='';}
+}
+
+let cameraDetectBusy=false;
+function realtimeDetectLoop(){
+  if(!cameraDetecting||!cameraStream||cameraDetectBusy)return;
+  const video=document.getElementById('cameraVideo');
+  if(video.readyState<2)return;
+  cameraDetectBusy=true;
+  const session=cameraSession;
+
+  const captureCanvas=document.getElementById('cameraCaptureCanvas');
+  const vw=video.videoWidth, vh=video.videoHeight;
+  captureCanvas.width=vw;
+  captureCanvas.height=vh;
+  const cctx=captureCanvas.getContext('2d');
+  cctx.drawImage(video,0,0,vw,vh);
+
+  captureCanvas.toBlob(async(blob)=>{
+    if(!blob||!cameraDetecting||session!==cameraSession){cameraDetectBusy=false;return;}
+    const form=new FormData();
+    form.append('image',blob,'frame.jpg');
+    form.append('conf','0.5');
+    try{
+      const resp=await fetch('/api/detect',{method:'POST',body:form});
+      const data=await resp.json();
+      if(data.error||!cameraDetecting||session!==cameraSession){cameraDetectBusy=false;return;}
+      cameraLastDetections=data.detections||[];
+      drawBoxesOnFrame(cctx,cameraLastDetections,vw,vh);
+      const detImg=document.getElementById('cameraDetImg');
+      detImg.src=captureCanvas.toDataURL('image/jpeg',0.8);
+      updateCameraDetInfo(cameraLastDetections,data.time_ms,0);
+    }catch(e){}
+    cameraDetectBusy=false;
+  },'image/jpeg',0.7);
+}
+
+function drawBoxesOnFrame(ctx,dets,vw,vh){
+  dets.forEach(det=>{
+    const [x1,y1,x2,y2]=det.box;
+    const cn=CLASS_CN[det.class]||det.class;
+    const w=x2-x1, h=y2-y1;
+    if(w<2||h<2)return;
+    const lw=Math.max(3,Math.round(vw/250));
+    ctx.strokeStyle='#ef4444';
+    ctx.lineWidth=lw;
+    ctx.strokeRect(x1,y1,w,h);
+    ctx.fillStyle='rgba(239,68,68,0.2)';
+    ctx.fillRect(x1,y1,w,h);
+    const fs=Math.max(16,Math.round(vw/50));
+    const label=cn+' '+(det.confidence*100).toFixed(0)+'%';
+    ctx.font='bold '+fs+'px "Noto Sans SC",sans-serif';
+    const tw=ctx.measureText(label).width;
+    const lh=fs+8, pad=6;
+    const lx=x1, ly=Math.max(y1-lh-pad,0);
+    ctx.fillStyle='#ef4444';
+    ctx.fillRect(lx,ly,tw+pad*2,lh+pad);
+    ctx.fillStyle='#fff';
+    ctx.textBaseline='middle';
+    ctx.fillText(label,lx+pad,ly+(lh+pad)/2);
+  });
+}
+
+function updateCameraDetInfo(dets,yoloMs,fps){
+  const infoEl=document.getElementById('cameraDetInfo');
+
+  if(dets.length===0){
+    infoEl.innerHTML='<div class="bg-black/50 text-white text-xs px-3 py-1.5 rounded-full">未检测到目标（待复核）</div>';
+    return;
+  }
+  // Count by class
+  const counts=Object.create(null);
+  dets.forEach(d=>{
+    const cn=CLASS_CN[d.class]||d.class;
+    if(!isNormalClass(d.class))counts[cn]=(counts[cn]||0)+1;
+  });
+  const entries=Object.entries(counts);
+  if(entries.length===0){
+    infoEl.innerHTML='<div class="bg-emerald-500/70 text-white text-xs px-3 py-1.5 rounded-full">✓ 目标状态正常</div>';
+  }else{
+    infoEl.innerHTML=entries.map(([name,cnt])=>{
+      const cls=Object.keys(CLASS_CN).find(k=>CLASS_CN[k]===name)||'';
+      const color=CAMERA_DET_COLORS[cls]||'#f59e0b';
+      return `<div class="text-white text-xs px-2.5 py-1 rounded-full" style="background:${color}aa">${displayText(name)} ×${cnt}</div>`;
+    }).join('')+'<div class="bg-black/40 text-white text-xs px-2.5 py-1 rounded-full">'+yoloMs+'ms</div>';
+  }
+}
+
+async function captureAndDiagnose(){
+  cameraSession++;
+  // Stop realtime detection
+  cameraDetecting=false;
+  if(cameraRealtimeTimer){clearInterval(cameraRealtimeTimer);cameraRealtimeTimer=null;}
+
+  const video=document.getElementById('cameraVideo');
+  const captureCanvas=document.getElementById('cameraCaptureCanvas');
+  captureCanvas.width=video.videoWidth;
+  captureCanvas.height=video.videoHeight;
+  const ctx=captureCanvas.getContext('2d');
+  // Mirror to match video
+  ctx.translate(captureCanvas.width,0);
+  ctx.scale(-1,1);
+  ctx.drawImage(video,0,0,captureCanvas.width,captureCanvas.height);
+
+  const dataURL=captureCanvas.toDataURL('image/jpeg',0.92);
+  document.getElementById('cameraCapturedImg').src=dataURL;
+  document.getElementById('cameraWrap').style.display='none';
+  document.getElementById('cameraCaptured').style.display='block';
+  document.getElementById('cameraCaptureBtn').classList.add('hidden');
+  document.getElementById('cameraCaptureBtn').classList.remove('flex');
+  document.getElementById('cameraFlipBtn').classList.add('hidden');
+  document.getElementById('cameraFlipBtn').classList.remove('flex');
+  document.getElementById('cameraRetryBtn').classList.remove('hidden');
+  document.getElementById('cameraRetryBtn').classList.add('flex');
+
+  // Stop camera stream
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
+
+  // Convert to File
+  const res=await fetch(dataURL);
+  const blob=await res.blob();
+  const file=new File([blob],'camera_capture.jpg',{type:'image/jpeg'});
+
+  // Close modal, run full AI diagnosis on main page
+  document.getElementById('cameraModal').classList.remove('show');
+  currentFiles=[file];
+  showLoadingState();
+  document.getElementById('results').classList.remove('hidden');
+
+  const conf=document.getElementById('confSlider').value;
+  const mode=document.getElementById('modeSelect').value;
+  const form=new FormData();
+  form.append('image',file);
+  form.append('conf',conf);
+  form.append('mode',mode);
+
+  try{
+    const resp=await fetch('/api/diagnose-stream',{method:'POST',body:form});
+    if(!resp.ok)throw new Error('请求失败: '+resp.status);
+    const reader=resp.body.getReader();
+    const decoder=new TextDecoder();
+    let buffer='',terminal=false;
+    while(true){
+      const{done,value}=await reader.read();
+      if(done)break;
+      buffer+=decoder.decode(value,{stream:true});
+      const lines=buffer.split('\n');
+      buffer=lines.pop()||'';
+      for(const line of lines){
+        if(line.startsWith('data: ')){
+          try{const data=JSON.parse(line.substring(6));handleStreamEvent(data);if(data.type==='done'||data.type==='error')terminal=true;}catch(e){}
+        }
+      }
+    }
+    if(!terminal)throw new Error('诊断连接提前结束');
+  }catch(err){
+    failSingleResult(err.message);
+    showToast('摄像头诊断失败: '+err.message,'error');
+  }
+}
+
+function closeCamera(){
+  cameraSession++;
+  cameraDetecting=false;
+  if(cameraRealtimeTimer){clearInterval(cameraRealtimeTimer);cameraRealtimeTimer=null;}
+  if(cameraStream){cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;}
+  document.getElementById('cameraModal').classList.remove('show');
+}
+
+// ===== 初始化：恢复上次选择的模型 =====
+showBackendEngine(null);
+
+</script>
+
+<!-- Disease Detail Modal -->
+<div id="diseaseModal" class="modal-overlay" onclick="closeDiseaseModal(event)">
+  <div class="modal-box">
+    <div class="flex items-center justify-between mb-4">
+      <h3 id="modalTitle" class="text-lg font-bold text-gray-800"></h3>
+      <button onclick="document.getElementById('diseaseModal').classList.remove('show')" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4 text-gray-500"></i>
+      </button>
+    </div>
+    <div id="modalDesc" class="text-sm text-gray-600 mb-4 leading-relaxed"></div>
+    <div class="bg-emerald-50 rounded-xl p-4">
+      <div class="text-xs font-bold text-emerald-700 mb-1">防治建议</div>
+      <div id="modalAdvice" class="text-sm text-emerald-800 leading-relaxed"></div>
+    </div>
+  </div>
+</div>
+
+<!-- Camera Modal -->
+<div id="cameraModal" class="modal-overlay" onclick="if(event.target===this)closeCamera()">
+  <div class="modal-box camera-modal-box">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-lg font-bold text-gray-800 flex items-center gap-2">
+        <i data-lucide="camera" class="w-5 h-5 text-emerald-500"></i> 摄像头实时检测
+      </h3>
+      <button onclick="closeCamera()" class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center cursor-pointer">
+        <i data-lucide="x" class="w-4 h-4 text-gray-500"></i>
+      </button>
+    </div>
+    <div class="camera-video-wrap" id="cameraWrap">
+      <video id="cameraVideo" autoplay playsinline muted></video>
+      <canvas id="cameraCaptureCanvas" style="display:none"></canvas>
+      <img id="cameraDetImg" style="position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover;z-index:3;pointer-events:none" />
+      <div class="camera-overlay" id="cameraOverlayBorder"></div>
+      <div class="camera-status" style="z-index:10"><div class="dot" id="cameraDot"></div><span id="cameraStatusText">启动中...</span></div>
+      <div id="cameraDetInfo" class="absolute bottom-2 left-2 right-2 flex flex-wrap gap-1.5 pointer-events-none" style="z-index:10"></div>
+    </div>
+    <div class="camera-captured" id="cameraCaptured">
+      <img id="cameraCapturedImg" />
+      <div class="camera-overlay"></div>
+    </div>
+    <div class="flex items-center justify-center gap-3 mt-4">
+      <button id="cameraCaptureBtn" onclick="captureAndDiagnose()" disabled class="flex items-center gap-2 bg-gradient-to-r from-blue-500 to-blue-600 text-white font-bold px-5 py-3 rounded-xl shadow-md hover:shadow-lg hover:scale-105 transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed">
+        <i data-lucide="scan" class="w-5 h-5"></i> 拍照诊断
+      </button>
+      <button id="cameraRetryBtn" onclick="retryCamera()" class="hidden items-center gap-2 bg-white border border-gray-200 text-gray-700 font-bold px-5 py-3 rounded-xl hover:bg-gray-50 transition cursor-pointer">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i> 重新拍摄
+      </button>
+      <button id="cameraFlipBtn" onclick="flipCamera()" class="flex items-center gap-2 bg-white border border-gray-200 text-gray-600 px-4 py-3 rounded-xl hover:bg-gray-50 transition cursor-pointer" title="切换前后摄像头">
+        <i data-lucide="refresh-cw" class="w-4 h-4"></i> 翻转
+      </button>
+    </div>
+    <p class="text-center text-xs text-gray-400 mt-3">打开即自动实时检测，将目标对准摄像头查看检测框，点击“拍照诊断”获取分析</p>
+  </div>
+</div>
+
+</body>
+</html>

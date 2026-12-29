@@ -1,0 +1,25 @@
+# DetectStack-LLM
+
+> An open-source, model-agnostic full-stack framework for object detection and LLM/VLM-powered visual inspection across cloud, web, mobile, desktop, and edge devices.
+
+## Documentation
+- [README (English)](README.md)
+- [README (Chinese)](README_CN.md)
+- [Quick Start](docs/quickstart.md)
+- [Architecture & API](docs/architecture.md)
+- [Model & Custom Detector Integration](docs/model-integration.md)
+- [LLM / VLM & Fine-Tuned Model Integration](docs/provider-integration.md)
+- [Domain Profile Guide](docs/profile-guide.md)
+- [License Matrix](THIRD_PARTY_NOTICES.md)
+
+## Key Modules
+- `core/contracts/`: Standardized `Detection`, `DetectionResult`, `ModelSpec`, `RuleDecision`, `AnalysisRequest`, `AnalysisResult`
+- `core/detectors/`: `BaseDetector`, `ONNXDetector`, optional `UltralyticsDetector`, `MockDetector`, runtime `register_detector()` / `list_detectors()`
+- `core/providers/`: `BaseLLMProvider`, `OpenAICompatibleProvider` (OpenAI/DeepSeek/Qwen/vLLM/SGLang), `OllamaProvider`, `MockProvider`, runtime `register_provider()` / `list_providers()`
+- `core/rules/`: Deterministic `RuleEvaluator` (`normal` / `abnormal` / `unknown`, bilingual `zh`/`en`)
+- `apps/server/`: FastAPI backend (`POST /api/v1/inspect`, `GET /api/v1/profiles`, `GET /api/v1/samples`, CORS support, Web/Android compatible routes)
+- `apps/web/`: Single-page Web workbench
+- `apps/android/`: Kotlin + Jetpack Compose app (`com.detectstack.llm`) with runtime `.onnx` + `labels.txt` import and manual LAN server config
+- `apps/desktop/`: Optional PyQt5 desktop workstation
+- `edge/`: PC USB camera and Raspberry Pi edge capture scripts
+- `profiles/`: 6 YAML domain profiles (`cucumber_disease`, `generic_coco`, `industrial_defect`, `safety_ppe`, `drone_patrol`, `custom_template`)
